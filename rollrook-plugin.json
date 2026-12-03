@@ -1,0 +1,749 @@
+{
+  "id": "rollrook.workout",
+  "name": "Workout",
+  "version": "1.0.0",
+  "description": "Log workouts set by set, start them from templates, browse 1,324 animated exercises, and follow volume, progression and records in charts.",
+  "publisher": "rollrook",
+  "icon": "icon.svg",
+  "views": [
+    {
+      "id": "page",
+      "slot": "sidebar",
+      "entry": "page.html",
+      "title": "Workout",
+      "icon": "icon.svg"
+    },
+    {
+      "id": "dock",
+      "slot": "dock",
+      "entry": "dock.html",
+      "title": "Workout",
+      "icon": "icon.svg"
+    },
+    {
+      "id": "worker",
+      "slot": "background",
+      "entry": "background.html"
+    }
+  ],
+  "settings": [
+    {
+      "key": "weight_unit",
+      "type": "enum",
+      "title": "Weights in",
+      "default": "kg",
+      "options": [
+        {
+          "value": "kg",
+          "title": "Kilograms"
+        },
+        {
+          "value": "lb",
+          "title": "Pounds"
+        }
+      ]
+    }
+  ],
+  "permissions": [
+    "raven"
+  ],
+  "contributes": {
+    "raven": {
+      "tools": [
+        {
+          "name": "list_exercises",
+          "description": "Search the exercise library (1,324 exercises with Chinese names, plus any the user added) by name in English or Chinese, body part or equipment. Returns ids, names, body parts, target muscles and equipment. Call it when an exercise name could mean several moves.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "Words of the name, in English or Chinese."
+              },
+              "body_part": {
+                "type": "string",
+                "enum": [
+                  "chest",
+                  "back",
+                  "shoulders",
+                  "upper arms",
+                  "lower arms",
+                  "upper legs",
+                  "lower legs",
+                  "waist",
+                  "cardio",
+                  "neck"
+                ]
+              },
+              "equipment": {
+                "type": "string",
+                "description": "Such as barbell, dumbbell, cable, body weight, leverage machine, smith machine, kettlebell, band."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "description": "12 by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "add_exercise",
+          "description": "Add an exercise the library does not have. Only after list_exercises found nothing that fits.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "body_part": {
+                "type": "string",
+                "enum": [
+                  "chest",
+                  "back",
+                  "shoulders",
+                  "upper arms",
+                  "lower arms",
+                  "upper legs",
+                  "lower legs",
+                  "waist",
+                  "cardio",
+                  "neck"
+                ]
+              },
+              "equipment": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string",
+                "description": "The muscle it works most, such as pectorals, lats, quads, glutes."
+              }
+            },
+            "required": [
+              "name",
+              "body_part"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "log_workout",
+          "description": "Log one workout: its day, what it trained, how long it took, and each exercise with its sets. Weights are in kg unless unit is lb. With template and no exercises, logs the template as planned. Returns the workout with each exercise compared with the last time it was done, and any records it set.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "description": "YYYY-MM-DD in the Mac's time zone; today by default."
+              },
+              "started_at": {
+                "type": "string",
+                "description": "HH:MM, when the user said."
+              },
+              "title": {
+                "type": "string",
+                "description": "What was trained, as the user puts it: Push, 胸+背, Legs. Leave out to name it by body parts."
+              },
+              "duration_min": {
+                "type": "number",
+                "minimum": 0
+              },
+              "note": {
+                "type": "string",
+                "description": "How it went, short, when the user says."
+              },
+              "template": {
+                "type": "string",
+                "description": "The template it followed: its id or name."
+              },
+              "exercises": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "exercise": {
+                      "type": "string",
+                      "description": "The exercise's id from list_exercises, or its name in English or Chinese (卧推, bench press) when only one exercise or one common lift matches."
+                    },
+                    "sets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reps": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "weight": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "The load, in unit; leave out or null for bodyweight alone. For an assisted or weighted bodyweight move, the added load."
+                          },
+                          "rir": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 10,
+                            "description": "Reps in reserve, only when the user said how close to failure it was."
+                          },
+                          "warmup": {
+                            "type": "boolean",
+                            "description": "A warm-up set, left out of volume and records."
+                          }
+                        },
+                        "required": [
+                          "reps"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Each set in order."
+                    },
+                    "notation": {
+                      "type": "string",
+                      "description": "Instead of sets: the sets written short, such as 80kg 5x5, 3x8-12 60kg rir 2, 12,10,8 @ 20, bw 3x12."
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "exercise"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "kg",
+                  "lb"
+                ],
+                "description": "The unit of the weights given; kg by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "update_workout",
+          "description": "Change a workout: its day, time, title, duration or note; replace all its exercises (exercises), add some (add_exercises) or remove some (remove_exercises). Only the fields given change. Set started_at, duration_min, title or note to null to clear it.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The workout's id, from list_workouts or log_workout."
+              },
+              "date": {
+                "type": "string",
+                "description": "YYYY-MM-DD."
+              },
+              "started_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "duration_min": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "exercises": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "exercise": {
+                      "type": "string",
+                      "description": "The exercise's id from list_exercises, or its name in English or Chinese (卧推, bench press) when only one exercise or one common lift matches."
+                    },
+                    "sets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reps": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "weight": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "The load, in unit; leave out or null for bodyweight alone. For an assisted or weighted bodyweight move, the added load."
+                          },
+                          "rir": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 10,
+                            "description": "Reps in reserve, only when the user said how close to failure it was."
+                          },
+                          "warmup": {
+                            "type": "boolean",
+                            "description": "A warm-up set, left out of volume and records."
+                          }
+                        },
+                        "required": [
+                          "reps"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Each set in order."
+                    },
+                    "notation": {
+                      "type": "string",
+                      "description": "Instead of sets: the sets written short, such as 80kg 5x5, 3x8-12 60kg rir 2, 12,10,8 @ 20, bw 3x12."
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "exercise"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Every exercise, replacing those it had."
+              },
+              "add_exercises": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "exercise": {
+                      "type": "string",
+                      "description": "The exercise's id from list_exercises, or its name in English or Chinese (卧推, bench press) when only one exercise or one common lift matches."
+                    },
+                    "sets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reps": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "weight": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "The load, in unit; leave out or null for bodyweight alone. For an assisted or weighted bodyweight move, the added load."
+                          },
+                          "rir": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 10,
+                            "description": "Reps in reserve, only when the user said how close to failure it was."
+                          },
+                          "warmup": {
+                            "type": "boolean",
+                            "description": "A warm-up set, left out of volume and records."
+                          }
+                        },
+                        "required": [
+                          "reps"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Each set in order."
+                    },
+                    "notation": {
+                      "type": "string",
+                      "description": "Instead of sets: the sets written short, such as 80kg 5x5, 3x8-12 60kg rir 2, 12,10,8 @ 20, bw 3x12."
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "exercise"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "remove_exercises": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Exercise names or ids, or item ids from the workout."
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "kg",
+                  "lb"
+                ],
+                "description": "The unit of the weights given; kg by default."
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "delete_workout",
+          "description": "Delete one workout (id) or several (ids). The user approves it first.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "confirm": true
+        },
+        {
+          "name": "restore_deleted",
+          "description": "Bring back what delete_workout, delete_template or delete_measurement removed, by the trash id in its undo.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "trash_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "trash_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "list_workouts",
+          "description": "Find workouts, newest first, each with its exercises, sets, volume, the comparison with last time and records set.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "description": "On or after this day, YYYY-MM-DD."
+              },
+              "to": {
+                "type": "string",
+                "description": "On or before this day, YYYY-MM-DD."
+              },
+              "exercise": {
+                "type": "string",
+                "description": "Only workouts with this exercise: an id or a name."
+              },
+              "text": {
+                "type": "string",
+                "description": "Only those whose title or note contains this."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "description": "30 by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "training_summary",
+          "description": "Sum a week, month or year of training beside the one before: workouts, volume (Σ weight × reps of work sets, kg), sets, reps and minutes, sets by body part and by muscle, the top exercises, the records set and how many weeks in a row had a workout. Weeks start on Monday.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "period": {
+                "type": "string",
+                "enum": [
+                  "week",
+                  "month",
+                  "year"
+                ],
+                "description": "week by default."
+              },
+              "date": {
+                "type": "string",
+                "description": "A day inside the period, YYYY-MM-DD; today by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "exercise_history",
+          "description": "One exercise's history, newest first: each workout's sets, volume, heaviest weight and best estimated one-rep max, with its best ever on each measure.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "exercise": {
+                "type": "string",
+                "description": "An id or a name."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "description": "12 by default."
+              }
+            },
+            "required": [
+              "exercise"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "personal_records",
+          "description": "The user's bests per exercise (heaviest weight, best estimated one-rep max, best set, most reps for bodyweight moves) and the records set most recently. A first workout of an exercise sets its mark; later ones beat it.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "exercise": {
+                "type": "string",
+                "description": "Only this exercise: an id or a name."
+              },
+              "since": {
+                "type": "string",
+                "description": "Only records set on or after this day, YYYY-MM-DD."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "description": "30 by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "list_templates",
+          "description": "List the workout templates with their ids, exercises, planned sets, reps and weights, and how often each was used.",
+          "input": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "save_template",
+          "description": "Save a workout template: a new one from a name and exercises, or from a logged workout (from_workout); or change one (template), only the fields given.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "template": {
+                "type": "string",
+                "description": "To change a template: its id or name."
+              },
+              "name": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "exercises": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "exercise": {
+                      "type": "string",
+                      "description": "An id or a name."
+                    },
+                    "sets": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "reps": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "weight": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "The planned load, in unit, or null."
+                    },
+                    "rest_s": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "Rest between sets, seconds."
+                    }
+                  },
+                  "required": [
+                    "exercise"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Every exercise, in order, replacing those it had."
+              },
+              "from_workout": {
+                "type": "string",
+                "description": "A workout's id whose exercises become the template's."
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "kg",
+                  "lb"
+                ],
+                "description": "The unit of the weights given; kg by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "delete_template",
+          "description": "Delete a template. The user approves it first. Workouts logged from it stay.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "template": {
+                "type": "string",
+                "description": "Its id or name."
+              }
+            },
+            "required": [
+              "template"
+            ],
+            "additionalProperties": false
+          },
+          "confirm": true
+        },
+        {
+          "name": "log_measurement",
+          "description": "Log body measurements for a day: body weight, body fat and girths. A day keeps one measurement; logging again on that day changes only the numbers given. Give null to clear one.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "description": "YYYY-MM-DD in the Mac's time zone; today by default."
+              },
+              "weight": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Body weight, in unit."
+              },
+              "body_fat_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "waist_cm": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "chest_cm": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "arm_cm": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "thigh_cm": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "kg",
+                  "lb"
+                ],
+                "description": "The unit of the weights given; kg by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "list_measurements",
+          "description": "List body measurements, newest first, with the change in body weight over them.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "description": "YYYY-MM-DD."
+              },
+              "to": {
+                "type": "string",
+                "description": "YYYY-MM-DD."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "delete_measurement",
+          "description": "Delete one day's measurement. The user approves it first.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "confirm": true
+        }
+      ],
+      "skill": "skill.md"
+    }
+  },
+  "minRollRook": "0.7.4",
+  "repository": "https://github.com/rollrook-ai/rollrook-plugin-workout"
+}

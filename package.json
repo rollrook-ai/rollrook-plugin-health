@@ -1,0 +1,29 @@
+{
+  "name": "rollrook-plugin-workout",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "rollrook-plugin build",
+    "link": "rollrook-plugin dev",
+    "pack": "rollrook-plugin pack",
+    "validate": "rollrook-plugin validate",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "screenshots": "node scripts/screenshots.mjs",
+    "library": "node scripts/library.mjs"
+  },
+  "dependencies": {
+    "@rollrook-ai/sdk": "^0.3.0"
+  },
+  "devDependencies": {
+    "@rollrook-ai/plugin-cli": "^0.3.0",
+    "happy-dom": "^21.0.4",
+    "playwright-core": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT"
+}
