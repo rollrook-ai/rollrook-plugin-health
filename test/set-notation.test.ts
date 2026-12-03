@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SetNotation } from "../src/set-notation.js";
-import { WorkoutError } from "../src/workout-error.js";
+import { HealthError } from "../src/health-error.js";
 
 const brief = (text: string, unit: "kg" | "lb" = "kg") => SetNotation.parse(text, unit).map((set) => [set.reps, set.weight_kg, set.rir, set.kind]);
 
@@ -35,7 +35,7 @@ describe("SetNotation.parse", () => {
     });
 
     it("refuses text with no sets", () => {
-        expect(() => SetNotation.parse("felt good", "kg")).toThrow(WorkoutError);
+        expect(() => SetNotation.parse("felt good", "kg")).toThrow(HealthError);
     });
 });
 

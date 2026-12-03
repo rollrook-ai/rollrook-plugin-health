@@ -1,24 +1,21 @@
 import "@rollrook-ai/sdk/theme.css";
-import "./styles/workout.css";
-import "./styles/charts.css";
-import "./styles/page.css";
-import { events, theme } from "@rollrook-ai/sdk";
+import "./styles/health.css";
+import { events, theme, ui } from "@rollrook-ai/sdk";
 import manifest from "../rollrook-plugin.json";
-import type { Template } from "./workout-model.js";
-import { BoardControls } from "./ui/board-controls.js";
+import { HealthError } from "./health-error.js";
+import { HealthMigration } from "./health-migration.js";
 import type { BoardControl } from "./ui/board-controls.js";
+import { BoardControls } from "./ui/board-controls.js";
 import { Dom } from "./ui/dom.js";
-import { ExerciseDetail } from "./ui/exercise-detail.js";
-import { ExerciseGrid } from "./ui/exercise-grid.js";
+import { FoodView } from "./ui/food-view.js";
+import type { BoardTab } from "./ui/health-board.js";
+import { HealthBoard } from "./ui/health-board.js";
 import { Icons } from "./ui/icons.js";
+import { Menu } from "./ui/menu.js";
 import { OverviewView } from "./ui/overview-view.js";
 import { Segmented } from "./ui/segmented.js";
-import { SessionDetail } from "./ui/session-detail.js";
-import { SessionList } from "./ui/session-list.js";
-import { SideColumn } from "./ui/side-column.js";
-import { TemplateView } from "./ui/template-view.js";
-import type { BoardTab } from "./ui/workout-board.js";
-import { WorkoutBoard } from "./ui/workout-board.js";
+import { SleepView } from "./ui/sleep-view.js";
+import { WorkoutView } from "./ui/workout-view.js";
 
 if (import.meta.env.DEV) {
     const { MockHost } = await import("@rollrook-ai/sdk/mock");
@@ -26,85 +23,81 @@ if (import.meta.env.DEV) {
 }
 
 /**
- * The full page in RollRook's content area: this week and the month in a
- * column, the period's statistics, the workouts, the exercise library or
- * the templates, and the open workout or exercise in a panel at the right.
+ * The full page in RollRook's content area: a switcher between Overview,
+ * Workout, Sleep and Food, the period the charts show, and the page itself,
+ * tinted in its domain's colours.
  */
-class WorkoutPage {
+class HealthPage {
     static readonly MINUTE_MS = 60_000;
 
-    static readonly LIST_TABS: readonly { key: BoardTab; label: string }[] = [
-        { key: "overview", label: "Overview" },
-        { key: "sessions", label: "Workouts" },
-        { key: "exercises", label: "Exercises" },
-        { key: "templates", label: "Templates" },
+    static readonly LIST_TABS: readonly { key: BoardTab; label: string; icon: string }[] = [
+        { key: "overview", label: "Overview", icon: Icons.HEART_PULSE },
+        { key: "workout", label: "Workout", icon: Icons.DUMBBELL },
+        { key: "sleep", label: "Sleep", icon: Icons.MOON },
+        { key: "food", label: "Food", icon: Icons.UTENSILS },
     ];
 
-    private readonly board = new WorkoutBoard();
+    private readonly board = new HealthBoard();
 
     async start(): Promise<void> {
         theme.follow();
         const board = this.board;
-        const map_hosts = new Map<BoardTab, HTMLElement>(WorkoutPage.LIST_TABS.map((tab) => [tab.key, Dom.by_id(tab.key)]));
-        const detail = new SessionDetail(board, Dom.by_id("detail"), () => board.select(null));
-        const start = (template: Template): void => detail.open_draft(template);
-        const side = new SideColumn(board, Dom.by_id("side"), start);
         const overview = new OverviewView(board, Dom.by_id("overview"));
-        const sessions = new SessionList(board, Dom.by_id("sessions"), { is_compact: false });
-        const filters = Dom.by_id("filters");
-        const grid = new ExerciseGrid(board, Dom.by_id("exercises"), filters);
-        const templates = new TemplateView(board, Dom.by_id("templates"), start);
-        const exercise = new ExerciseDetail(board, Dom.by_id("exercise"), {
-            on_close: () => board.select(null),
-            on_start: (exercise_id: string) => detail.open_draft(undefined, [exercise_id]),
-        });
+        const workout = new WorkoutView(board, Dom.by_id("workout"));
+        const sleep = new SleepView(board, Dom.by_id("sleep"));
+        const food = new FoodView(board, Dom.by_id("food"));
+        const map_panes = new Map<BoardTab, HTMLElement>(HealthBoard.LIST_TABS.map((tab: BoardTab) => [tab, Dom.by_id(tab)]));
         const tabs = new Segmented({
             label: "Show",
-            list_choices: WorkoutPage.LIST_TABS,
+            list_choices: HealthPage.LIST_TABS,
             class_name: "segmented tab-control",
-            on_select: (key: string) => board.select_tab(WorkoutPage.LIST_TABS.find((tab) => tab.key === key)?.key ?? "overview"),
+            on_select: (key: string) => board.select_tab(HealthBoard.LIST_TABS.find((tab: BoardTab) => tab === key) ?? "overview"),
         });
         const list_controls: BoardControl[] = [BoardControls.period(board), BoardControls.unit(board)];
-        const add = Dom.element("button", "rr-primary add-button");
-        add.type = "button";
-        add.append(Dom.icon(Icons.PLUS, "toolbar-icon"), Dom.element("span", "", "Workout"));
-        add.title = "Log a workout";
-        add.addEventListener("click", () => detail.open_draft());
+        const period = Dom.by_id("period");
+        period.append(...list_controls.map((control: BoardControl) => control.element));
+        const more = Dom.icon_button(Icons.MORE, "More");
+        const file = Dom.element("input");
+        file.type = "file";
+        file.accept = "application/json,.json";
+        file.hidden = true;
+        file.addEventListener("change", () => {
+            const chosen = file.files?.[0];
+            file.value = "";
+            if (chosen !== undefined) {
+                this.import(chosen).catch((err: unknown) => console.error(err));
+            }
+        });
+        more.addEventListener("click", () => Menu.open({ element: more }, [
+            { kind: "item", label: "Import workout data…", icon: Icons.DOWNLOAD, action: () => file.click() },
+        ]));
         Dom.by_id("tabs").replaceWith(tabs.element);
-        const [period, unit] = list_controls;
-        if (period !== undefined && unit !== undefined) {
-            Dom.by_id("period").replaceWith(period.element);
-            Dom.by_id("unit").replaceWith(unit.element);
-        }
-        Dom.by_id("add").replaceWith(add);
+        Dom.by_id("more").replaceWith(more, file);
+        let shown_tab: BoardTab | null = null;
         board.listen(() => {
             tabs.show(board.tab);
-            for (const [key, host] of map_hosts) {
-                host.hidden = key !== board.tab;
+            document.body.dataset["domain"] = board.tab;
+            for (const [key, pane] of map_panes) {
+                pane.hidden = key !== board.tab;
             }
-            filters.hidden = board.tab !== "exercises";
-            const has_period = board.tab === "overview";
+            if (shown_tab !== board.tab) {
+                map_panes.get(board.tab)?.classList.remove("is-entering");
+                void map_panes.get(board.tab)?.offsetWidth;
+                map_panes.get(board.tab)?.classList.add("is-entering");
+                shown_tab = board.tab;
+            }
+            period.hidden = board.tab === "workout";
             for (const control of list_controls) {
-                control.element.hidden = !has_period;
                 control.render();
             }
-            side.render();
             if (board.tab === "overview") {
                 overview.render();
-            } else if (board.tab === "sessions") {
-                sessions.render();
-            } else if (board.tab === "exercises") {
-                grid.render();
+            } else if (board.tab === "workout") {
+                workout.render();
+            } else if (board.tab === "sleep") {
+                sleep.render();
             } else {
-                templates.render();
-            }
-            detail.render();
-            exercise.render();
-            document.body.classList.toggle("has-detail", board.selection !== null || detail.is_drafting);
-        });
-        document.addEventListener("keydown", (event: KeyboardEvent) => {
-            if (event.key === "Escape" && board.selection !== null && document.querySelector(".sheet-backdrop.is-open") === null) {
-                board.select(null);
+                food.render();
             }
         });
         events.on("visibility", (change) => {
@@ -116,10 +109,34 @@ class WorkoutPage {
             if (document.visibilityState === "visible") {
                 board.changed();
             }
-        }, WorkoutPage.MINUTE_MS);
+        }, HealthPage.MINUTE_MS);
         board.changed();
         await board.start();
     }
+
+    private async import(chosen: File): Promise<void> {
+        let raw: unknown;
+        try {
+            raw = JSON.parse(await chosen.text());
+        } catch (err: unknown) {
+            if (!(err instanceof SyntaxError)) {
+                throw err;
+            }
+            await ui.toast(`${chosen.name} is not a workout file`);
+            return;
+        }
+        try {
+            const { document } = HealthMigration.upgrade(raw);
+            if (this.board.send({ kind: "import", document })) {
+                await ui.toast(`Imported ${document.list_sessions.length} workouts`);
+            }
+        } catch (err: unknown) {
+            if (!(err instanceof HealthError)) {
+                throw err;
+            }
+            await ui.toast(err.message);
+        }
+    }
 }
 
-new WorkoutPage().start().catch((err: unknown) => console.error(err));
+new HealthPage().start().catch((err: unknown) => console.error(err));

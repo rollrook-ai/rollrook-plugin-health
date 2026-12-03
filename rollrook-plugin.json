@@ -1,23 +1,17 @@
 {
-  "id": "rollrook.workout",
-  "name": "Workout",
+  "id": "rollrook.health",
+  "name": "Health",
   "version": "1.0.0",
-  "description": "Log workouts set by set, start them from templates, browse 1,324 animated exercises, and follow volume, progression and records in charts.",
+  "description": "Log workouts from an animated exercise library, nights of sleep and meals, and see each against your goals, with the assistant there to log and advise.",
   "publisher": "rollrook",
   "icon": "icon.svg",
+  "repository": "https://github.com/rollrook-ai/rollrook-plugin-health",
   "views": [
     {
       "id": "page",
       "slot": "sidebar",
       "entry": "page.html",
-      "title": "Workout",
-      "icon": "icon.svg"
-    },
-    {
-      "id": "dock",
-      "slot": "dock",
-      "entry": "dock.html",
-      "title": "Workout",
+      "title": "Health",
       "icon": "icon.svg"
     },
     {
@@ -42,6 +36,42 @@
           "title": "Pounds"
         }
       ]
+    },
+    {
+      "key": "sleep_hours",
+      "type": "number",
+      "title": "Sleep goal, hours a night",
+      "default": 8,
+      "min": 4,
+      "max": 12,
+      "step": 0.25
+    },
+    {
+      "key": "workouts_per_week",
+      "type": "number",
+      "title": "Workouts a week",
+      "default": 3,
+      "min": 1,
+      "max": 14,
+      "step": 1
+    },
+    {
+      "key": "calorie_goal",
+      "type": "number",
+      "title": "Calories a day",
+      "default": 0,
+      "min": 0,
+      "max": 10000,
+      "step": 50
+    },
+    {
+      "key": "protein_goal",
+      "type": "number",
+      "title": "Protein a day, grams",
+      "default": 0,
+      "min": 0,
+      "max": 500,
+      "step": 5
     }
   ],
   "permissions": [
@@ -130,7 +160,7 @@
         },
         {
           "name": "log_workout",
-          "description": "Log one workout: its day, what it trained, how long it took, and each exercise with its sets. Weights are in kg unless unit is lb. With template and no exercises, logs the template as planned. Returns the workout with each exercise compared with the last time it was done, and any records it set.",
+          "description": "Log training for a day: each exercise from the library with its sets. Weights are in kg unless unit is lb. When the day has a workout already, the exercises are added to it, unless new_workout is true. Returns the workout with each exercise compared with the last time it was done, and any records it set.",
           "input": {
             "type": "object",
             "properties": {
@@ -153,10 +183,6 @@
               "note": {
                 "type": "string",
                 "description": "How it went, short, when the user says."
-              },
-              "template": {
-                "type": "string",
-                "description": "The template it followed: its id or name."
               },
               "exercises": {
                 "type": "array",
@@ -222,9 +248,16 @@
                   "lb"
                 ],
                 "description": "The unit of the weights given; kg by default."
+              },
+              "new_workout": {
+                "type": "boolean",
+                "description": "Start a second workout that day instead of adding to the first; only when the user says it was a separate session."
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "exercises"
+            ]
           }
         },
         {
@@ -423,22 +456,6 @@
           "confirm": true
         },
         {
-          "name": "restore_deleted",
-          "description": "Bring back what delete_workout, delete_template or delete_measurement removed, by the trash id in its undo.",
-          "input": {
-            "type": "object",
-            "properties": {
-              "trash_id": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "trash_id"
-            ],
-            "additionalProperties": false
-          }
-        },
-        {
           "name": "list_workouts",
           "description": "Find workouts, newest first, each with its exercises, sets, volume, the comparison with last time and records set.",
           "input": {
@@ -541,106 +558,185 @@
           }
         },
         {
-          "name": "list_templates",
-          "description": "List the workout templates with their ids, exercises, planned sets, reps and weights, and how often each was used.",
-          "input": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": false
-          }
-        },
-        {
-          "name": "save_template",
-          "description": "Save a workout template: a new one from a name and exercises, or from a logged workout (from_workout); or change one (template), only the fields given.",
+          "name": "log_sleep",
+          "description": "Log a night's sleep under the day the user woke up: bed and wake times, time asleep, quality and a note. A second log for the same day changes only the fields given. Returns the night against the sleep goal.",
           "input": {
             "type": "object",
             "properties": {
-              "template": {
+              "date": {
                 "type": "string",
-                "description": "To change a template: its id or name."
+                "description": "YYYY-MM-DD, the day woken up; today by default."
               },
-              "name": {
-                "type": "string"
+              "bed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the user went to bed: HH:MM (put on the evening before when later on the clock than waking) or YYYY-MM-DDTHH:MM."
+              },
+              "wake_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the user woke up: HH:MM on date, or YYYY-MM-DDTHH:MM."
+              },
+              "duration_min": {
+                "type": "number",
+                "minimum": 1,
+                "description": "Time asleep in minutes, when the user says it; from bed to waking otherwise."
+              },
+              "hours": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Instead of duration_min: hours asleep, such as 7.5."
+              },
+              "quality": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 5,
+                "description": "1 (poor) to 5 (great), only when the user says how it was."
               },
               "note": {
-                "type": "string"
-              },
-              "exercises": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "exercise": {
-                      "type": "string",
-                      "description": "An id or a name."
-                    },
-                    "sets": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "reps": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "weight": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "description": "The planned load, in unit, or null."
-                    },
-                    "rest_s": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "description": "Rest between sets, seconds."
-                    }
-                  },
-                  "required": [
-                    "exercise"
-                  ],
-                  "additionalProperties": false
-                },
-                "description": "Every exercise, in order, replacing those it had."
-              },
-              "from_workout": {
-                "type": "string",
-                "description": "A workout's id whose exercises become the template's."
-              },
-              "unit": {
-                "type": "string",
-                "enum": [
-                  "kg",
-                  "lb"
+                "type": [
+                  "string",
+                  "null"
                 ],
-                "description": "The unit of the weights given; kg by default."
+                "description": "Short, when the user says something about the night."
               }
             },
             "additionalProperties": false
           }
         },
         {
-          "name": "delete_template",
-          "description": "Delete a template. The user approves it first. Workouts logged from it stay.",
+          "name": "update_sleep",
+          "description": "Change a night: its times, time asleep, quality or note, or move it to another day. Only the fields given change; changing the times without duration_min sets the time asleep from bed to waking.",
           "input": {
             "type": "object",
             "properties": {
-              "template": {
+              "id": {
                 "type": "string",
-                "description": "Its id or name."
+                "description": "The night's id, from list_sleep or log_sleep."
+              },
+              "date": {
+                "type": "string",
+                "description": "The day woken up: names the night when id is left out, or moves it when id is given."
+              },
+              "bed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the user went to bed: HH:MM (put on the evening before when later on the clock than waking) or YYYY-MM-DDTHH:MM."
+              },
+              "wake_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the user woke up: HH:MM on date, or YYYY-MM-DDTHH:MM."
+              },
+              "duration_min": {
+                "type": "number",
+                "minimum": 1,
+                "description": "Time asleep in minutes, when the user says it; from bed to waking otherwise."
+              },
+              "hours": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Instead of duration_min: hours asleep, such as 7.5."
+              },
+              "quality": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 5,
+                "description": "1 (poor) to 5 (great), only when the user says how it was."
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Short, when the user says something about the night."
               }
             },
-            "required": [
-              "template"
-            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "delete_sleep",
+          "description": "Delete a night, by id or by the day woken up. The user approves it first.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "description": "YYYY-MM-DD, the day woken up."
+              }
+            },
             "additionalProperties": false
           },
           "confirm": true
         },
         {
-          "name": "log_measurement",
-          "description": "Log body measurements for a day: body weight, body fat and girths. A day keeps one measurement; logging again on that day changes only the numbers given. Give null to clear one.",
+          "name": "list_sleep",
+          "description": "Find nights, newest first, each with bed and wake times, time asleep, time in bed, the difference from the goal and quality.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "description": "On or after this day, YYYY-MM-DD."
+              },
+              "to": {
+                "type": "string",
+                "description": "On or before this day, YYYY-MM-DD."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "description": "30 by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "sleep_summary",
+          "description": "Sum a week, month or year of sleep beside the one before: nights logged, average time asleep, average bed and wake times, how much they stray (standard deviation in minutes, lower is more regular), nights on goal, average quality, and each night (or each week of a year).",
+          "input": {
+            "type": "object",
+            "properties": {
+              "period": {
+                "type": "string",
+                "enum": [
+                  "week",
+                  "month",
+                  "year"
+                ],
+                "description": "week by default."
+              },
+              "date": {
+                "type": "string",
+                "description": "A day inside the period, YYYY-MM-DD; today by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "log_meal",
+          "description": "Log a meal: when, which, and each food with its portion and, where known or fairly estimated, calories and macronutrients in grams. Returns the meal and the day's totals against the calorie and protein goals.",
           "input": {
             "type": "object",
             "properties": {
@@ -648,84 +744,198 @@
                 "type": "string",
                 "description": "YYYY-MM-DD in the Mac's time zone; today by default."
               },
-              "weight": {
+              "time": {
                 "type": [
-                  "number",
+                  "string",
                   "null"
                 ],
-                "description": "Body weight, in unit."
+                "description": "HH:MM, when the user said."
               },
-              "body_fat_pct": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "waist_cm": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "chest_cm": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "arm_cm": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "thigh_cm": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "note": {
-                "type": "string"
-              },
-              "unit": {
+              "kind": {
                 "type": "string",
                 "enum": [
-                  "kg",
-                  "lb"
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
                 ],
-                "description": "The unit of the weights given; kg by default."
+                "description": "Left out, it follows the time of day."
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "The food, as the user says it: chicken rice, 鸡蛋, oat milk latte."
+                    },
+                    "portion": {
+                      "type": "string",
+                      "description": "The amount, as the user says it: 1 bowl, 200 g, 2 eggs."
+                    },
+                    "kcal": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "protein_g": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "carbs_g": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "fat_g": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Each food of the meal."
               }
             },
+            "required": [
+              "items"
+            ],
             "additionalProperties": false
           }
         },
         {
-          "name": "list_measurements",
-          "description": "List body measurements, newest first, with the change in body weight over them.",
+          "name": "update_meal",
+          "description": "Change a meal: its day, time, kind or note; replace all its foods (items), add some (add_items) or remove some by name (remove_items). Only the fields given change.",
           "input": {
             "type": "object",
             "properties": {
-              "from": {
+              "id": {
                 "type": "string",
-                "description": "YYYY-MM-DD."
+                "description": "The meal's id, from list_meals or log_meal."
               },
-              "to": {
+              "date": {
                 "type": "string",
-                "description": "YYYY-MM-DD."
+                "description": "YYYY-MM-DD in the Mac's time zone; today by default."
               },
-              "limit": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 200
+              "time": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "HH:MM, when the user said."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ],
+                "description": "Left out, it follows the time of day."
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "The food, as the user says it: chicken rice, 鸡蛋, oat milk latte."
+                    },
+                    "portion": {
+                      "type": "string",
+                      "description": "The amount, as the user says it: 1 bowl, 200 g, 2 eggs."
+                    },
+                    "kcal": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "protein_g": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "carbs_g": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "fat_g": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "add_items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "The food, as the user says it: chicken rice, 鸡蛋, oat milk latte."
+                    },
+                    "portion": {
+                      "type": "string",
+                      "description": "The amount, as the user says it: 1 bowl, 200 g, 2 eggs."
+                    },
+                    "kcal": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "protein_g": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "carbs_g": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "fat_g": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "remove_items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
+            "required": [
+              "id"
+            ],
             "additionalProperties": false
           }
         },
         {
-          "name": "delete_measurement",
-          "description": "Delete one day's measurement. The user approves it first.",
+          "name": "delete_meal",
+          "description": "Delete a meal. The user approves it first.",
           "input": {
             "type": "object",
             "properties": {
@@ -739,11 +949,115 @@
             "additionalProperties": false
           },
           "confirm": true
+        },
+        {
+          "name": "list_meals",
+          "description": "Find meals, newest first, each with its foods and totals, and the totals of each day they fall on.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "description": "On or after this day, YYYY-MM-DD."
+              },
+              "to": {
+                "type": "string",
+                "description": "On or before this day, YYYY-MM-DD."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200,
+                "description": "30 by default."
+              },
+              "text": {
+                "type": "string",
+                "description": "Only meals whose foods or note contain this."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "nutrition_summary",
+          "description": "Sum a week, month or year of eating beside the one before: days and meals logged, the average logged day's calories and macronutrients, days on the calorie goal (within 10%) and the protein goal, and each day (or each week of a year).",
+          "input": {
+            "type": "object",
+            "properties": {
+              "period": {
+                "type": "string",
+                "enum": [
+                  "week",
+                  "month",
+                  "year"
+                ],
+                "description": "week by default."
+              },
+              "date": {
+                "type": "string",
+                "description": "A day inside the period, YYYY-MM-DD; today by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "overview",
+          "description": "The last 7 days beside the last 28 across training, sleep and food, for grounded advice: workouts, sets and volume with the load ratio (last week's volume over the 4-week weekly average), sleep averages, regularity and nights on goal, sleep before training days against rest days, calories and protein with protein on training days against rest days, how many days each was logged, and the goals.",
+          "input": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "set_goals",
+          "description": "Change the user's goals; only those given change. Use only when the user asks for a goal or agrees to one.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "sleep_hours": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 14
+              },
+              "workouts_per_week": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 14
+              },
+              "kcal": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Calories a day; 0 for no goal."
+              },
+              "protein_g": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Grams of protein a day; 0 for no goal."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "restore_deleted",
+          "description": "Bring back what a delete_workout, delete_sleep or delete_meal removed, by the trash_id it returned.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "trash_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "trash_id"
+            ],
+            "additionalProperties": false
+          }
         }
       ],
       "skill": "skill.md"
     }
-  },
-  "minRollRook": "0.7.4",
-  "repository": "https://github.com/rollrook-ai/rollrook-plugin-workout"
+  }
 }

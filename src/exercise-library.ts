@@ -1,5 +1,5 @@
 import list_records from "./data/exercises.json";
-import { WorkoutError } from "./workout-error.js";
+import { HealthError } from "./health-error.js";
 
 /** The part of the body an exercise trains, as the library groups them. */
 export type BodyPart =
@@ -48,17 +48,10 @@ export interface ExerciseMedia {
     animation: string;
 }
 
-/** The muscles of the body map an exercise works. */
-export interface MuscleSlugs {
-    list_primary: string[];
-    list_secondary: string[];
-}
-
 /**
  * The exercise library the plugin ships, 1,324 exercises with their
  * animations, plus the ones the user added: lookups by id, search by
- * English or Chinese name, the body parts, the muscles each works on the
- * body map, and where its pictures are.
+ * English or Chinese name, the body parts, and where its pictures are.
  */
 export class ExerciseLibrary {
     static readonly CUSTOM_PREFIX = "custom-";
@@ -95,19 +88,6 @@ export class ExerciseLibrary {
         waist: "Core",
         cardio: "Cardio",
         neck: "Neck",
-    };
-
-    static readonly MAP_BODY_PART_COLORS: Readonly<Record<BodyPart, string>> = {
-        chest: "#ef6f8e",
-        back: "#5aa9f0",
-        shoulders: "#8b7cf6",
-        "upper arms": "#e36bd0",
-        "lower arms": "#b48cf2",
-        "upper legs": "#2fbf9b",
-        "lower legs": "#58d0b5",
-        waist: "#4cc3e0",
-        cardio: "#6f86f7",
-        neck: "#7fb4ff",
     };
 
     /** The lifts most people mean by a short name, found first. */
@@ -161,55 +141,6 @@ export class ExerciseLibrary {
 
     /** The equipment a Chinese name starts with, as 哑铃 in 哑铃二头弯举. */
     static readonly LIST_ZH_EQUIPMENT = ["史密斯", "弹力带", "阻力带", "哑铃", "杠铃", "绳索", "器械", "壶铃", "EZ 杠铃", "倒蹬机"];
-
-    /** The body map's muscle for each muscle the library names. */
-    static readonly MAP_MUSCLE_SLUGS: Readonly<Record<string, string>> = {
-        pectorals: "chest",
-        chest: "chest",
-        "upper chest": "chest",
-        abs: "abs",
-        abdominals: "abs",
-        "lower abs": "abs",
-        core: "abs",
-        obliques: "obliques",
-        "serratus anterior": "obliques",
-        biceps: "biceps",
-        brachialis: "biceps",
-        triceps: "triceps",
-        delts: "deltoids",
-        deltoids: "deltoids",
-        shoulders: "deltoids",
-        "rear deltoids": "deltoids",
-        "rotator cuff": "deltoids",
-        "upper back": "upper-back",
-        lats: "upper-back",
-        "latissimus dorsi": "upper-back",
-        rhomboids: "upper-back",
-        back: "upper-back",
-        traps: "trapezius",
-        trapezius: "trapezius",
-        "levator scapulae": "neck",
-        sternocleidomastoid: "neck",
-        spine: "lower-back",
-        "lower back": "lower-back",
-        glutes: "gluteal",
-        abductors: "gluteal",
-        quads: "quadriceps",
-        quadriceps: "quadriceps",
-        "hip flexors": "quadriceps",
-        hamstrings: "hamstring",
-        adductors: "adductors",
-        "inner thighs": "adductors",
-        groin: "adductors",
-        calves: "calves",
-        soleus: "calves",
-        shins: "tibialis",
-        forearms: "forearm",
-        "wrist flexors": "forearm",
-        "wrist extensors": "forearm",
-        wrists: "forearm",
-        "grip muscles": "forearm",
-    };
 
     private static map_by_id: Map<string, Exercise> | undefined = undefined;
 
@@ -286,23 +217,6 @@ export class ExerciseLibrary {
     }
 
     /**
-     * @param exercise - an exercise
-     * @returns the body map's muscles it works, its target first
-     */
-    static muscles(exercise: Exercise): MuscleSlugs {
-        const primary = ExerciseLibrary.MAP_MUSCLE_SLUGS[exercise.target];
-        const list_primary = primary === undefined ? [] : [primary];
-        const set_secondary = new Set<string>();
-        for (const muscle of exercise.list_secondary) {
-            const slug = ExerciseLibrary.MAP_MUSCLE_SLUGS[muscle];
-            if (slug !== undefined && !list_primary.includes(slug)) {
-                set_secondary.add(slug);
-            }
-        }
-        return { list_primary, list_secondary: [...set_secondary] };
-    }
-
-    /**
      * Search by name, in English or Chinese, best first: an exact name, then
      * the common lifts, then names starting with the words, then the shortest.
      *
@@ -342,7 +256,7 @@ export class ExerciseLibrary {
      * @param list_custom - the exercises the user added
      * @param text - an id, an exact name, or a name only one exercise or one common lift matches
      * @returns the exercise
-     * @throws WorkoutError naming the closest when it is not clear which one
+     * @throws HealthError naming the closest when it is not clear which one
      */
     static resolve(list_custom: readonly CustomExercise[], text: string): Exercise {
         const trimmed = text.trim();
@@ -370,9 +284,9 @@ export class ExerciseLibrary {
         }
         const list_names = list_found.slice(0, 6).map((exercise: Exercise) => `${exercise.name}${exercise.zh === "" ? "" : ` / ${exercise.zh}`} (${exercise.id})`);
         if (list_names.length === 0) {
-            throw new WorkoutError(`no exercise is called ${text}; search with list_exercises, or add it with add_exercise`);
+            throw new HealthError(`no exercise is called ${text}; search with list_exercises, or add it with add_exercise`);
         }
-        throw new WorkoutError(`${text} could be ${list_names.join(", ")}; give the id of the one meant`);
+        throw new HealthError(`${text} could be ${list_names.join(", ")}; give the id of the one meant`);
     }
 
     /**
@@ -390,14 +304,14 @@ export class ExerciseLibrary {
     /**
      * @param text - a body part as the library or the assistant names it
      * @returns the body part
-     * @throws WorkoutError when it is not one
+     * @throws HealthError when it is not one
      */
     static body_part(text: string): BodyPart {
         const lowered = text.trim().toLowerCase();
         const found = ExerciseLibrary.LIST_BODY_PARTS.find((part: BodyPart) => part === lowered)
             ?? ExerciseLibrary.LIST_BODY_PARTS.find((part: BodyPart) => ExerciseLibrary.MAP_BODY_PART_TITLES[part].toLowerCase() === lowered);
         if (found === undefined) {
-            throw new WorkoutError(`${text} is not one of ${ExerciseLibrary.LIST_BODY_PARTS.join(", ")}`);
+            throw new HealthError(`${text} is not one of ${ExerciseLibrary.LIST_BODY_PARTS.join(", ")}`);
         }
         return found;
     }

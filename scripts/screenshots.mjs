@@ -6,8 +6,8 @@ import { createServer } from "vite";
 /**
  * Renders the README's screenshots: starts the dev server, where the mock
  * host stands in for RollRook and the background view seeds made-up demo
- * training, and photographs each view in a headless browser with a
- * throwaway profile, in the light and the dark theme.
+ * training, sleep and meals, and photographs each page in a headless
+ * browser with a throwaway profile, in the light and the dark theme.
  */
 class ScreenshotRun {
     static OUT_DIR = "screenshots";
@@ -21,7 +21,10 @@ class ScreenshotRun {
 
     static PAGE_SIZE = { width: 1320, height: 860 };
 
-    static DOCK_SIZE = { width: 360, height: 760 };
+    /** The goals the demo user set in Settings. */
+    static DEMO_SETTINGS = { calorie_goal: 1900, protein_goal: 130, workouts_per_week: 4, sleep_hours: 7.5 };
+
+    static SETTINGS_KEY = "rollrook-mock/rollrook.health/settings";
 
     static TOOLBAR_TAG = "rollrook-mock-host";
 
@@ -46,6 +49,7 @@ class ScreenshotRun {
             timezoneId: "Asia/Singapore",
         });
         await context.clock.install({ time: ScreenshotRun.DEMO_NOW });
+        await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [ScreenshotRun.SETTINGS_KEY, JSON.stringify(ScreenshotRun.DEMO_SETTINGS)]);
         const page = await context.newPage();
         page.on("pageerror", (err) => console.error(`${view}: ${err.message}`));
         page.on("console", (message) => {
@@ -54,7 +58,7 @@ class ScreenshotRun {
             }
         });
         await page.goto(`${base_url}${view}`);
-        await page.waitForFunction(() => document.querySelector(".tx-row, .stat-tile") !== null);
+        await page.waitForFunction(() => document.querySelector(".bars-stack:not(:empty)") !== null);
         await page.addStyleTag({ content: `${ScreenshotRun.TOOLBAR_TAG} { display: none !important; }` });
         await ScreenshotRun.settle(page);
         return page;
@@ -66,6 +70,7 @@ class ScreenshotRun {
      * @param page - a page
      */
     static async settle(page) {
+        await page.mouse.move(2, 2);
         await page.clock.runFor(ScreenshotRun.SETTLE_MS);
         await page.waitForTimeout(ScreenshotRun.TRANSITION_MS);
     }
@@ -87,36 +92,26 @@ class ScreenshotRun {
      */
     static async shoot(browser, base_url, scheme) {
         const page = await ScreenshotRun.open(browser, base_url, scheme, "page.html", ScreenshotRun.PAGE_SIZE);
-        const chart = await page.$(".main-chart svg");
-        const box = chart === null ? null : await chart.boundingBox();
-        if (box !== null) {
-            await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.5);
-            await ScreenshotRun.settle(page);
-        }
         await ScreenshotRun.save(page, `overview-${scheme}`);
-        await page.mouse.move(2, 2);
-        await page.locator("button.segment", { hasText: "Workouts" }).click();
+        await page.locator("button.segment", { hasText: "Workout" }).click();
         await ScreenshotRun.settle(page);
-        await page.locator(".session-row").first().click();
+        await page.locator("#workout .log-card button[aria-label='Day before']").click();
         await ScreenshotRun.settle(page);
         await ScreenshotRun.save(page, `workout-${scheme}`);
-        await page.keyboard.press("Escape");
-        await page.locator("button.segment", { hasText: "Exercises" }).click();
+        await page.locator("button.segment", { hasText: "Library" }).click();
         await ScreenshotRun.settle(page);
-        await page.locator(".exercise-card", { hasText: "杠铃卧推" }).first().click();
+        await ScreenshotRun.save(page, `library-${scheme}`);
+        await page.locator("button.segment", { hasText: "Sleep" }).click();
         await ScreenshotRun.settle(page);
-        await page.locator(".exercise-card").nth(1).hover();
+        await ScreenshotRun.save(page, `sleep-${scheme}`);
+        await page.locator("button.segment", { hasText: "Food" }).click();
         await ScreenshotRun.settle(page);
-        await ScreenshotRun.save(page, `exercises-${scheme}`);
-        await page.keyboard.press("Escape");
-        await page.mouse.move(2, 2);
-        await page.locator("button.segment", { hasText: "Templates" }).click();
         await ScreenshotRun.settle(page);
-        await ScreenshotRun.save(page, `templates-${scheme}`);
+        await page.locator("#food .bars-column").nth(3).hover();
+        await page.clock.runFor(ScreenshotRun.SETTLE_MS);
+        await page.waitForTimeout(ScreenshotRun.TRANSITION_MS);
+        await ScreenshotRun.save(page, `food-${scheme}`);
         await page.context().close();
-        const dock = await ScreenshotRun.open(browser, base_url, scheme, "dock.html", ScreenshotRun.DOCK_SIZE);
-        await ScreenshotRun.save(dock, `dock-${scheme}`);
-        await dock.context().close();
     }
 }
 

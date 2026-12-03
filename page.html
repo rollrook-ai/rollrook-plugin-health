@@ -3,29 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Workout</title>
+    <title>Health</title>
   </head>
-  <body class="page-body">
-    <div class="page">
-      <aside id="side" aria-label="This week"></aside>
-      <main class="main-pane">
-        <header class="page-header">
-          <span id="tabs"></span>
-          <span class="rr-grow"></span>
-          <span id="period"></span>
-          <span id="unit"></span>
-          <span class="rr-grow"></span>
-          <span id="add"></span>
-        </header>
-        <div id="filters" class="filter-bar"></div>
-        <div id="overview" class="content-scroller"></div>
-        <div id="sessions" class="content-scroller list-scroller" aria-label="Workouts"></div>
-        <div id="exercises" class="content-scroller" aria-label="Exercises"></div>
-        <div id="templates" class="content-scroller" aria-label="Templates"></div>
-      </main>
-      <section id="detail" aria-label="Workout"></section>
-      <section id="exercise" aria-label="Exercise"></section>
-    </div>
+  <body class="page-body" data-domain="overview">
+    <header class="page-header">
+      <span id="tabs"></span>
+      <span class="rr-grow"></span>
+      <span id="period" class="period-controls"></span>
+      <span id="more"></span>
+    </header>
+    <main class="page-scroller">
+      <div id="overview" class="page-pane" aria-label="Overview"></div>
+      <div id="workout" class="page-pane" aria-label="Workout"></div>
+      <div id="sleep" class="page-pane" aria-label="Sleep"></div>
+      <div id="food" class="page-pane" aria-label="Food"></div>
+    </main>
     <script type="module" src="/src/page.ts"></script>
   </body>
 </html>

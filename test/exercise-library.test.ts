@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ExerciseLibrary } from "../src/exercise-library.js";
-import { WorkoutError } from "../src/workout-error.js";
+import { HealthError } from "../src/health-error.js";
 
 describe("ExerciseLibrary", () => {
     it("holds the whole library, each exercise with a Chinese name and its media", () => {
@@ -27,7 +27,7 @@ describe("ExerciseLibrary", () => {
 
     it("lists the candidates when a name could mean several moves", () => {
         expect(() => ExerciseLibrary.resolve([], "哑铃推")).toThrow(/could be/);
-        expect(() => ExerciseLibrary.resolve([], "hip thrust")).toThrow(WorkoutError);
+        expect(() => ExerciseLibrary.resolve([], "hip thrust")).toThrow(HealthError);
         expect(() => ExerciseLibrary.resolve([], "zorbing")).toThrow(/add_exercise/);
     });
 

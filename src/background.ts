@@ -1,12 +1,12 @@
 import { assistant } from "@rollrook-ai/sdk";
 import type { JsonObject } from "@rollrook-ai/sdk";
 import manifest from "../rollrook-plugin.json";
-import type { WorkoutDocument } from "./workout-model.js";
-import { WorkoutModel } from "./workout-model.js";
-import { WorkoutStore } from "./workout-store.js";
-import { WorkoutTools } from "./workout-tools.js";
+import type { HealthDocument } from "./health-model.js";
+import { HealthModel } from "./health-model.js";
+import { HealthStore } from "./health-store.js";
+import { HealthTools } from "./health-tools.js";
 
-let initial: (now: Date) => WorkoutDocument = (now: Date) => WorkoutModel.initial(now);
+let initial: (now: Date) => HealthDocument = () => HealthModel.empty();
 
 if (import.meta.env.DEV) {
     const { MockHost } = await import("@rollrook-ai/sdk/mock");
@@ -16,17 +16,17 @@ if (import.meta.env.DEV) {
 }
 
 /**
- * The hidden page RollRook keeps loaded: it owns the training log, keeps it
+ * The hidden page RollRook keeps loaded: it owns the health log, keeps it
  * in the plugin's data folder, and answers the assistant's tools.
  */
-class WorkoutBackground {
-    private readonly store = new WorkoutStore(initial);
-    private readonly tools = new WorkoutTools(this.store);
+class HealthBackground {
+    private readonly store = new HealthStore(initial);
+    private readonly tools = new HealthTools(this.store);
 
     async start(): Promise<void> {
-        for (const name of WorkoutTools.LIST_TOOLS) {
+        for (const name of HealthTools.LIST_TOOLS) {
             const run = (input: JsonObject) => this.tools.run(name, input);
-            assistant.tool(name, WorkoutTools.LIST_CONFIRMED_TOOLS.includes(name)
+            assistant.tool(name, HealthTools.LIST_CONFIRMED_TOOLS.includes(name)
                 ? { run, preview: (input: JsonObject) => this.tools.preview(name, input) }
                 : { run });
         }
@@ -34,4 +34,4 @@ class WorkoutBackground {
     }
 }
 
-new WorkoutBackground().start().catch((err: unknown) => console.error(err));
+new HealthBackground().start().catch((err: unknown) => console.error(err));

@@ -1,4 +1,4 @@
-import { WorkoutError } from "./workout-error.js";
+import { HealthError } from "./health-error.js";
 
 /** The unit weights are shown and typed in; the plugin keeps kilograms. */
 export type WeightUnit = "kg" | "lb";
@@ -19,15 +19,15 @@ export class Weight {
      * @param value - a weight in the unit
      * @param unit - kg or lb
      * @returns it in kilograms, rounded as kept
-     * @throws WorkoutError when it is not a weight
+     * @throws HealthError when it is not a weight
      */
     static to_kg(value: number, unit: WeightUnit): number {
         if (!Number.isFinite(value) || value < 0) {
-            throw new WorkoutError(`${value} is not a weight`);
+            throw new HealthError(`${value} is not a weight`);
         }
         const kg = Weight.round(unit === "lb" ? value * Weight.KG_PER_LB : value);
         if (kg > Weight.MAX_KG) {
-            throw new WorkoutError(`${value} ${unit} is heavier than any set`);
+            throw new HealthError(`${value} ${unit} is heavier than any set`);
         }
         return kg;
     }

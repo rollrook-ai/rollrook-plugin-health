@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WorkoutStats } from "../src/workout-stats.js";
-import { WorkoutTime } from "../src/workout-time.js";
+import { HealthTime } from "../src/health-time.js";
 import { build, item, NOW, sample, session, sets } from "./fixtures.js";
 
 describe("WorkoutStats", () => {
@@ -63,12 +63,12 @@ describe("WorkoutStats", () => {
     });
 
     it("sums a month beside the one before, by body part and muscle", () => {
-        const summary = WorkoutStats.summary(sample(), WorkoutTime.period("month", NOW));
+        const summary = WorkoutStats.summary(sample(), HealthTime.period("month", NOW));
         expect(summary.sessions).toBe(4);
         expect(summary.volume).toBe(1200 + 1237.5 + 1237.5 + 2400);
         expect(summary.previous_sessions).toBe(0);
         expect(summary.list_body_parts[0]?.body_part).toBe("chest");
-        expect(summary.map_muscle_sets.get("chest")).toBe(9);
+        expect(summary.map_muscle_sets.get("pectorals")).toBe(9);
         expect(summary.list_points[summary.list_points.length - 1]?.cumulative).toBe(summary.volume);
     });
 

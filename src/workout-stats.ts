@@ -1,9 +1,10 @@
 import type { BodyPart, Exercise } from "./exercise-library.js";
 import { ExerciseLibrary } from "./exercise-library.js";
-import type { Measurement, Session, SessionExercise, WorkoutDocument, WorkSet } from "./workout-model.js";
+import type { HealthDocument } from "./health-model.js";
+import type { Period } from "./health-time.js";
+import { HealthTime } from "./health-time.js";
+import type { Session, SessionExercise, WorkSet } from "./workout-model.js";
 import { WorkoutModel } from "./workout-model.js";
-import type { Period } from "./workout-time.js";
-import { WorkoutTime } from "./workout-time.js";
 
 /** What a record is of. */
 export type RecordMetric = "weight" | "e1rm" | "set_volume" | "reps" | "volume";
@@ -98,7 +99,7 @@ export interface PeriodSummary {
     list_previous_cumulative: number[];
     list_body_parts: BodyPartShare[];
     list_exercises: ExerciseShare[];
-    /** Sets per muscle of the body map, its target counting whole and the others half. */
+    /** Sets per muscle the library names, an exercise's target counting whole and the others half. */
     map_muscle_sets: Map<string, number>;
     list_records: RecordEvent[];
 }
@@ -209,7 +210,7 @@ export class WorkoutStats {
      * @param exercise_id - an exercise
      * @returns every time it was done, oldest first; an exercise listed twice in a workout counts once each
      */
-    static history(document: WorkoutDocument, exercise_id: string): ExerciseEntry[] {
+    static history(document: HealthDocument, exercise_id: string): ExerciseEntry[] {
         const list_entries: ExerciseEntry[] = [];
         for (const session of WorkoutModel.chronological(document.list_sessions)) {
             for (const item of session.list_exercises) {
@@ -229,7 +230,7 @@ export class WorkoutStats {
      * @param item - the exercise in it
      * @returns the direction and size of the change
      */
-    static progression(document: WorkoutDocument, session: Session, item: SessionExercise): Progression {
+    static progression(document: HealthDocument, session: Session, item: SessionExercise): Progression {
         const current = WorkoutStats.entry(session, item);
         let previous: ExerciseEntry | undefined = undefined;
         for (const entry of WorkoutStats.history(document, item.exercise_id)) {
@@ -258,7 +259,7 @@ export class WorkoutStats {
      * @param document - the document
      * @returns the records
      */
-    static record_events(document: WorkoutDocument): RecordEvent[] {
+    static record_events(document: HealthDocument): RecordEvent[] {
         const list_events: RecordEvent[] = [];
         const map_bests = new Map<string, Map<RecordMetric, number>>();
         for (const session of WorkoutModel.chronological(document.list_sessions)) {
@@ -297,7 +298,7 @@ export class WorkoutStats {
      * @param document - the document
      * @returns each exercise's best ever, the most recently done first
      */
-    static records(document: WorkoutDocument): ExerciseRecords[] {
+    static records(document: HealthDocument): ExerciseRecords[] {
         const map_records = new Map<string, ExerciseRecords>();
         const set_counted = new Set<string>();
         for (const session of WorkoutModel.chronological(document.list_sessions)) {
@@ -343,8 +344,8 @@ export class WorkoutStats {
      * @param period - the period
      * @returns its workouts, oldest first
      */
-    static sessions_in(document: WorkoutDocument, period: Period): Session[] {
-        return WorkoutModel.chronological(document.list_sessions.filter((session: Session) => WorkoutTime.contains(period, session.date)));
+    static sessions_in(document: HealthDocument, period: Period): Session[] {
+        return WorkoutModel.chronological(document.list_sessions.filter((session: Session) => HealthTime.contains(period, session.date)));
     }
 
     /**
@@ -354,8 +355,8 @@ export class WorkoutStats {
      * @param period - the period
      * @returns its totals, its curve, its shares and its records
      */
-    static summary(document: WorkoutDocument, period: Period): PeriodSummary {
-        const previous = WorkoutTime.shift(period, -1);
+    static summary(document: HealthDocument, period: Period): PeriodSummary {
+        const previous = HealthTime.shift(period, -1);
         const list_sessions = WorkoutStats.sessions_in(document, period);
         const list_previous = WorkoutStats.sessions_in(document, previous);
         const list_points = WorkoutStats.points(period, list_sessions);
@@ -427,39 +428,29 @@ export class WorkoutStats {
      * @param now - the current moment
      * @returns how many weeks in a row, up to this one, had a workout; this week counts only once it has one
      */
-    static week_streak(document: WorkoutDocument, now: Date): number {
-        const set_weeks = new Set(document.list_sessions.map((session: Session) => WorkoutTime.date_key(WorkoutTime.period("week", WorkoutTime.day_start(session.date)).start)));
-        let week = WorkoutTime.period("week", now);
-        if (!set_weeks.has(WorkoutTime.date_key(week.start))) {
-            week = WorkoutTime.shift(week, -1);
+    static week_streak(document: HealthDocument, now: Date): number {
+        const set_weeks = new Set(document.list_sessions.map((session: Session) => HealthTime.date_key(HealthTime.period("week", HealthTime.day_start(session.date)).start)));
+        let week = HealthTime.period("week", now);
+        if (!set_weeks.has(HealthTime.date_key(week.start))) {
+            week = HealthTime.shift(week, -1);
         }
         let streak = 0;
-        while (set_weeks.has(WorkoutTime.date_key(week.start))) {
+        while (set_weeks.has(HealthTime.date_key(week.start))) {
             streak += 1;
-            week = WorkoutTime.shift(week, -1);
+            week = HealthTime.shift(week, -1);
         }
         return streak;
     }
 
-    /**
-     * @param document - the document
-     * @returns the measurements with a body weight, oldest first
-     */
-    static bodyweights(document: WorkoutDocument): Measurement[] {
-        return document.list_measurements
-            .filter((measurement: Measurement) => measurement.weight_kg !== null)
-            .sort((first: Measurement, second: Measurement) => first.date.localeCompare(second.date));
-    }
-
     private static points(period: Period, list_sessions: readonly Session[]): StatsPoint[] {
-        const list_days = WorkoutTime.days(period);
-        const step = period.unit === "year" ? WorkoutTime.DAYS_PER_WEEK : 1;
+        const list_days = HealthTime.days(period);
+        const step = period.unit === "year" ? HealthTime.DAYS_PER_WEEK : 1;
         const list_points: StatsPoint[] = [];
         for (let index = 0; index < list_days.length; index += step) {
             list_points.push({ start: list_days[index] ?? "", volume: 0, cumulative: 0, sessions: 0 });
         }
         for (const session of list_sessions) {
-            const offset = WorkoutTime.days_between(session.date, WorkoutTime.date_key(period.start));
+            const offset = HealthTime.days_between(session.date, HealthTime.date_key(period.start));
             const point = list_points[Math.min(Math.floor(offset / step), list_points.length - 1)];
             if (point !== undefined) {
                 point.volume += WorkoutStats.session_volume(session);
@@ -476,12 +467,13 @@ export class WorkoutStats {
     }
 
     private static add_muscles(map_muscle_sets: Map<string, number>, exercise: Exercise, sets: number): void {
-        const muscles = ExerciseLibrary.muscles(exercise);
-        for (const slug of muscles.list_primary) {
-            map_muscle_sets.set(slug, (map_muscle_sets.get(slug) ?? 0) + sets);
+        if (exercise.target !== "") {
+            map_muscle_sets.set(exercise.target, (map_muscle_sets.get(exercise.target) ?? 0) + sets);
         }
-        for (const slug of muscles.list_secondary) {
-            map_muscle_sets.set(slug, (map_muscle_sets.get(slug) ?? 0) + sets * WorkoutStats.SECONDARY_SHARE);
+        for (const muscle of exercise.list_secondary) {
+            if (muscle !== exercise.target) {
+                map_muscle_sets.set(muscle, (map_muscle_sets.get(muscle) ?? 0) + sets * WorkoutStats.SECONDARY_SHARE);
+            }
         }
     }
 

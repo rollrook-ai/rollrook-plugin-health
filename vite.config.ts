@@ -15,7 +15,7 @@ class ReadmeAssets {
      */
     static plugin(): Plugin {
         return {
-            name: "workout-readme-assets",
+            name: "health-readme-assets",
             apply: "build",
             generateBundle() {
                 for (const name of ReadmeAssets.LIST_FILES) {

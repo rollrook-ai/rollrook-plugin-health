@@ -1,6 +1,6 @@
+import { HealthError } from "./health-error.js";
 import type { WeightUnit } from "./weight.js";
 import { Weight } from "./weight.js";
-import { WorkoutError } from "./workout-error.js";
 import type { WorkSet } from "./workout-model.js";
 import { WorkoutModel } from "./workout-model.js";
 
@@ -38,7 +38,7 @@ export class SetNotation {
      * @param text - one or more groups of sets
      * @param unit - the unit of a weight written without one
      * @returns the sets, in order
-     * @throws WorkoutError when a group cannot be read
+     * @throws HealthError when a group cannot be read
      */
     static parse(text: string, unit: WeightUnit): WorkSet[] {
         const list_sets: WorkSet[] = [];
@@ -52,7 +52,7 @@ export class SetNotation {
             }
         }
         if (list_sets.length === 0) {
-            throw new WorkoutError(`${text} names no sets; write them as 80kg 5x5`);
+            throw new HealthError(`${text} names no sets; write them as 80kg 5x5`);
         }
         return list_sets;
     }
@@ -140,10 +140,10 @@ export class SetNotation {
             }
         }
         if (list_reps.length === 0) {
-            throw new WorkoutError(`${raw.trim()} gives no sets and reps; write them as 5x5`);
+            throw new HealthError(`${raw.trim()} gives no sets and reps; write them as 5x5`);
         }
         if (list_reps.length > WorkoutModel.MAX_SETS) {
-            throw new WorkoutError(`${raw.trim()} is more sets than one exercise holds`);
+            throw new HealthError(`${raw.trim()} is more sets than one exercise holds`);
         }
         return list_reps.map((reps: number) => WorkoutModel.check_set({ reps, weight_kg, rir, kind }));
     }

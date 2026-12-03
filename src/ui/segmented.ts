@@ -4,6 +4,8 @@ import { Dom } from "./dom.js";
 export type SegmentChoice = {
     key: string;
     label: string;
+    /** An icon's markup from `Icons` before the label, or undefined for none. */
+    icon?: string;
 };
 
 /**
@@ -34,8 +36,13 @@ export class Segmented {
         this.element.setAttribute("aria-label", options.label);
         this.element.append(this.thumb);
         for (const choice of options.list_choices) {
-            const button = Dom.element("button", "segment", choice.label);
+            const button = Dom.element("button", "segment");
             button.type = "button";
+            button.dataset["key"] = choice.key;
+            if (choice.icon !== undefined) {
+                button.append(Dom.icon(choice.icon, "segment-icon"));
+            }
+            button.append(Dom.element("span", "segment-label", choice.label));
             button.setAttribute("role", "radio");
             button.addEventListener("click", () => options.on_select(choice.key));
             this.map_buttons.set(choice.key, button);

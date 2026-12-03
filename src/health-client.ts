@@ -1,30 +1,31 @@
 import { events, settings } from "@rollrook-ai/sdk";
 import type { PluginMessage, SettingValues } from "@rollrook-ai/sdk";
+import { HealthError } from "./health-error.js";
+import type { HealthDocument, HealthOp } from "./health-model.js";
+import { HealthModel } from "./health-model.js";
+import type { HealthGoals } from "./health-sync.js";
+import { HealthSync } from "./health-sync.js";
 import type { WeightUnit } from "./weight.js";
-import { WorkoutError } from "./workout-error.js";
-import type { WorkoutDocument, WorkoutOp } from "./workout-model.js";
-import { WorkoutModel } from "./workout-model.js";
-import { WorkoutSync } from "./workout-sync.js";
 
 /** A change sent to the background view and not yet confirmed. */
 export interface PendingOp {
     op_id: string;
-    op: WorkoutOp;
+    op: HealthOp;
 }
 
 /**
- * A view's copy of the workout document. It shows each change at once,
+ * A view's copy of the health document. It shows each change at once,
  * sends it to the background view, and takes every state the background
  * view broadcasts, replaying on top the changes it has not confirmed yet; a
- * change it refuses is dropped and reported. It also follows the unit
- * weights are shown in.
+ * change it refuses is dropped and reported. It also follows the settings:
+ * the unit weights are shown in and the goals.
  */
-export class WorkoutClient {
-    private confirmed: WorkoutDocument = WorkoutModel.empty();
-    private shown: WorkoutDocument = WorkoutModel.empty();
+export class HealthClient {
+    private confirmed: HealthDocument = HealthModel.empty();
+    private shown: HealthDocument = HealthModel.empty();
     private list_pending: PendingOp[] = [];
     private has_state = false;
-    private unit: WeightUnit = "kg";
+    private health_settings = HealthSync.settings({});
     private readonly set_listeners = new Set<() => void>();
     private readonly on_refused: (message: string) => void;
 
@@ -39,11 +40,11 @@ export class WorkoutClient {
     async start(): Promise<void> {
         events.on("message", (message: PluginMessage) => this.receive(message));
         events.on("settings.changed", (values: SettingValues) => {
-            this.unit = WorkoutSync.settings(values).weight_unit;
+            this.health_settings = HealthSync.settings(values);
             this.notify();
         });
-        this.unit = WorkoutSync.settings(await settings.get()).weight_unit;
-        const stored = await WorkoutSync.read().catch((err: unknown) => {
+        this.health_settings = HealthSync.settings(await settings.get());
+        const stored = await HealthSync.read().catch((err: unknown) => {
             console.error(err);
             return undefined;
         });
@@ -52,11 +53,11 @@ export class WorkoutClient {
             this.has_state = true;
             this.rebase();
         }
-        await WorkoutSync.send({ type: "hello" });
+        await HealthSync.send({ type: "hello" });
     }
 
     /** The document as the view shows it, unconfirmed changes included. */
-    get document(): WorkoutDocument {
+    get document(): HealthDocument {
         return this.shown;
     }
 
@@ -67,7 +68,12 @@ export class WorkoutClient {
 
     /** The unit weights are shown and typed in. */
     get weight_unit(): WeightUnit {
-        return this.unit;
+        return this.health_settings.weight_unit;
+    }
+
+    /** The targets the views measure against. */
+    get goals(): HealthGoals {
+        return this.health_settings.goals;
     }
 
     /**
@@ -83,14 +89,14 @@ export class WorkoutClient {
      * Make a change: shown at once, then kept by the background view.
      *
      * @param op - the change
-     * @throws WorkoutError when the change cannot be made
+     * @throws HealthError when the change cannot be made
      */
-    send(op: WorkoutOp): void {
-        this.shown = WorkoutModel.apply(this.shown, op, new Date());
-        const op_id = WorkoutModel.new_id("op");
+    send(op: HealthOp): void {
+        this.shown = HealthModel.apply(this.shown, op, new Date());
+        const op_id = HealthModel.new_id("op");
         this.list_pending.push({ op_id, op });
         this.notify();
-        WorkoutSync.send({ type: "op", op_id, op }).catch((err: unknown) => {
+        HealthSync.send({ type: "op", op_id, op }).catch((err: unknown) => {
             this.list_pending = this.list_pending.filter((pending: PendingOp) => pending.op_id !== op_id);
             this.rebase();
             this.on_refused(err instanceof Error ? err.message : String(err));
@@ -98,7 +104,7 @@ export class WorkoutClient {
     }
 
     private receive(message: PluginMessage): void {
-        const sync = WorkoutSync.receive(message);
+        const sync = HealthSync.receive(message);
         if (sync?.type === "state") {
             if (sync.document.revision < this.confirmed.revision) {
                 return;
@@ -125,10 +131,10 @@ export class WorkoutClient {
         const list_kept: PendingOp[] = [];
         for (const pending of this.list_pending) {
             try {
-                shown = WorkoutModel.apply(shown, pending.op, new Date());
+                shown = HealthModel.apply(shown, pending.op, new Date());
                 list_kept.push(pending);
             } catch (err: unknown) {
-                if (!(err instanceof WorkoutError)) {
+                if (!(err instanceof HealthError)) {
                     throw err;
                 }
             }
