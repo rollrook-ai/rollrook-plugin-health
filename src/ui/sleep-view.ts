@@ -13,6 +13,7 @@ import { Fields } from "./fields.js";
 import type { HealthBoard } from "./health-board.js";
 import { Icons } from "./icons.js";
 import { OverviewView } from "./overview-view.js";
+import { Rating } from "./rating.js";
 import { Sheet } from "./sheet.js";
 
 /**
@@ -26,15 +27,8 @@ export class SleepView {
 
     static readonly DEFAULT_WAKE = "07:00";
 
-    static readonly LIST_QUALITIES = [1, 2, 3, 4, 5];
-
-    static readonly MAP_QUALITY_TITLES: Readonly<Record<number, string>> = {
-        1: "Poor",
-        2: "Restless",
-        3: "Fair",
-        4: "Good",
-        5: "Great",
-    };
+    /** What each quality from 1 to 5 means. */
+    static readonly LIST_QUALITY_TITLES: readonly string[] = ["Poor", "Restless", "Fair", "Good", "Great"];
 
     private readonly board: HealthBoard;
     private readonly ring = new ProgressRing("sleep");
@@ -173,23 +167,11 @@ export class SleepView {
         }
         const asleep = Dom.element("div", "duration-field");
         asleep.append(hours, Dom.element("span", "field-unit", "h"), minutes, Dom.element("span", "field-unit", "m"));
-        let quality = night?.quality ?? null;
-        const stars = Dom.element("div", "quality-row");
-        const render_quality = (): void => {
-            stars.replaceChildren(...SleepView.LIST_QUALITIES.map((value: number) => {
-                const dot = Dom.element("button", "quality-dot", String(value));
-                dot.type = "button";
-                dot.title = SleepView.MAP_QUALITY_TITLES[value] ?? "";
-                dot.classList.toggle("is-selected", quality === value);
-                dot.setAttribute("aria-pressed", String(quality === value));
-                dot.addEventListener("click", () => {
-                    quality = quality === value ? null : value;
-                    render_quality();
-                });
-                return dot;
-            }));
-        };
-        render_quality();
+        const quality = new Rating({
+            label: "Quality",
+            list_titles: SleepView.LIST_QUALITY_TITLES,
+            value: night?.quality ?? null,
+        });
         const note = Dom.element("textarea", "form-input note-input");
         note.rows = 2;
         note.placeholder = "Note";
@@ -209,7 +191,7 @@ export class SleepView {
         const save = Dom.element("button", "rr-primary", night === undefined ? "Log night" : "Save");
         save.type = "submit";
         buttons.append(save);
-        this.form.replaceChildren(times, Fields.row("Asleep", asleep), Fields.row("Quality", stars), note, buttons);
+        this.form.replaceChildren(times, Fields.row("Asleep", asleep), Fields.group("Quality", quality.element), note, buttons);
         this.form.onsubmit = (event: SubmitEvent) => {
             event.preventDefault();
             if (bed.value === "" || wake.value === "") {
@@ -226,7 +208,7 @@ export class SleepView {
                 board.send({
                     kind: "update_sleep",
                     id: night.id,
-                    changes: { ...times_at, date: board.day, duration_min: duration, quality, note: note.value },
+                    changes: { ...times_at, date: board.day, duration_min: duration, quality: quality.value, note: note.value },
                 });
                 return;
             }
@@ -238,7 +220,7 @@ export class SleepView {
                     date: board.day,
                     ...times_at,
                     duration_min: duration,
-                    quality,
+                    quality: quality.value,
                     note: note.value,
                     source: "manual",
                     created_at: stamp,

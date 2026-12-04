@@ -15,6 +15,23 @@ export class Fields {
     }
 
     /**
+     * A named row for a control made of several buttons, which a label
+     * would hand its clicks to the first of.
+     *
+     * @param label - the row's name
+     * @param control - the buttons
+     * @param class_name - extra classes for the row
+     * @returns a named row of a form
+     */
+    static group(label: string, control: HTMLElement, class_name = ""): HTMLElement {
+        const row = Dom.element("div", `form-row ${class_name}`.trim());
+        row.setAttribute("role", "group");
+        row.setAttribute("aria-label", label);
+        row.append(Dom.element("span", "form-label", label), control);
+        return row;
+    }
+
+    /**
      * @param value - its text
      * @param placeholder - its placeholder
      * @param type - text, number, date or datetime-local
