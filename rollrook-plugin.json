@@ -1,7 +1,7 @@
 {
   "id": "rollrook.health",
   "name": "Health",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Log workouts from an animated exercise library, nights of sleep and meals, and see each against your goals, with the assistant there to log and advise.",
   "publisher": "rollrook",
   "icon": "icon.svg",
