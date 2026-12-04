@@ -31,7 +31,7 @@ class HealthPage {
     static readonly MINUTE_MS = 60_000;
 
     static readonly LIST_TABS: readonly { key: BoardTab; label: string; icon: string }[] = [
-        { key: "overview", label: "Overview", icon: Icons.HEART_PULSE },
+        { key: "overview", label: "Overview", icon: Icons.HEALTH },
         { key: "workout", label: "Workout", icon: Icons.DUMBBELL },
         { key: "sleep", label: "Sleep", icon: Icons.MOON },
         { key: "food", label: "Food", icon: Icons.UTENSILS },
