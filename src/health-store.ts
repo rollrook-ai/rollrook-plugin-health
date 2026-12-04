@@ -7,18 +7,22 @@ import { HealthModel } from "./health-model.js";
 import type { HealthGoals, HealthSettings } from "./health-sync.js";
 import { HealthSync } from "./health-sync.js";
 import type { HealthRepository } from "./health-tools.js";
+import { MealPhotos } from "./meal-photos.js";
 
 /**
  * The background view's store: it owns `health.json`, applies the changes
  * the views and the assistant's tools make one at a time, keeps each and
  * tells the views. A file it cannot read is kept aside before a new one
- * starts; a file from a newer plugin is shown but never written.
+ * starts; a file from a newer plugin is shown but never written. Meal
+ * photos no meal names any more are deleted as it starts.
  */
 export class HealthStore implements HealthRepository {
     private current: HealthDocument = HealthModel.empty();
     private health_settings: HealthSettings = HealthSync.settings({});
     private queue: Promise<unknown> = Promise.resolve();
     private refusal: string | null = null;
+    /** Whether the file was read as it is, so the photos it does not name are no meal's. */
+    private is_read_whole = false;
     private readonly initial: (now: Date) => HealthDocument;
 
     /**
@@ -37,6 +41,9 @@ export class HealthStore implements HealthRepository {
         await this.load();
         events.on("message", (message: PluginMessage) => this.receive(message));
         await HealthSync.send({ type: "state", document: this.current, applied_op_id: null });
+        if (this.is_read_whole) {
+            MealPhotos.delete_unused(this.current).catch((err: unknown) => console.error(err));
+        }
     }
 
     /** The plugin's settings. */
@@ -85,6 +92,7 @@ export class HealthStore implements HealthRepository {
             if (stored === undefined || stored.is_upgraded) {
                 await HealthSync.write(this.current);
             }
+            this.is_read_whole = true;
         } catch (err: unknown) {
             if (err instanceof NewerVersionError) {
                 this.refusal = err.message;

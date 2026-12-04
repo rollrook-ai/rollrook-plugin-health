@@ -33,6 +33,17 @@ Log with `log_sleep` under the day the user woke up. "Slept at 1, up at 7" is `b
 
 Log with `log_meal`: each food with its portion as the user put it. Fill in calories and protein, carbohydrate and fat in grams where the user gave them or you can estimate them fairly from a common portion (a bowl of chicken rice is about 600 kcal and 35 g protein); leave a number out rather than guess wildly, and say when the numbers are estimates. `kind` follows the time of day when left out. To fix a meal, `update_meal` with `add_items` or `remove_items` by name.
 
+## Estimating a meal for the form
+
+The meal form can hold a photo of the meal, which the user pastes, drops or picks. Its Estimate button asks you, in a conversation of the plugin's own, to fill in the form: with the photo attached when RollRook can show it to you, and the foods the user typed so far. The form's fields and units:
+
+- **name**: the food, short, in the user's language; keep the names the user typed.
+- **portion**: as a person says it, with a unit (1 bowl, 150 g, 2 eggs).
+- **kcal**: kilocalories, a whole number.
+- **protein_g**, **carbs_g**, **fat_g**: grams, at most one decimal.
+
+Answer such a request with the one JSON object it asks for and nothing else: `{"description": "<the dish in a sentence>", "items": [{"name", "portion", "kcal", "protein_g", "carbs_g", "fat_g"}]}`, at most 12 foods, `null` for a number you cannot estimate at all. Judge portions by the plate, the bowl and what is beside them. When the photo shows no food or you cannot see it, answer `{"error": "<why, in a sentence>"}`. Do not call `log_meal` or any other tool for it: the user checks the numbers in the form and saves the meal themselves. Meals the user logged this way have `has_photo` true in `list_meals`; you cannot see their photos from the tools.
+
 ## Changing and deleting
 
 Find ids with `list_workouts`, `list_sleep` (or the day) and `list_meals` unless you just logged the entry. Updates change only the fields given. `delete_workout`, `delete_sleep` and `delete_meal` ask the user to approve; `restore_deleted` brings back what was deleted. Every change returns an undo.

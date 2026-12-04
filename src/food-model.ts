@@ -26,6 +26,8 @@ export interface Meal {
     kind: MealKind;
     list_items: FoodItem[];
     note: string;
+    /** The photo of the meal kept in the plugin's files, or null for none. */
+    photo_id: string | null;
     source: EntrySource;
     created_at: string;
     updated_at: string;
@@ -76,6 +78,9 @@ export class FoodModel {
     static readonly MAX_GRAMS = 2000;
 
     static readonly MAX_ITEMS = 50;
+
+    /** What a photo's id looks like, so it is always a safe file name. */
+    static readonly PHOTO_ID_PATTERN = /^photo-[A-Za-z0-9-]{1,40}$/;
 
     /** Up to this hour a meal with no kind given is breakfast, then lunch, then dinner. */
     static readonly BREAKFAST_UNTIL_MIN = 10 * 60 + 30;
@@ -174,6 +179,9 @@ export class FoodModel {
             throw new HealthError(`${String(meal.kind)} is not one of ${FoodModel.LIST_KINDS.join(", ")}`);
         }
         meal.note = meal.note.trim();
+        if (meal.photo_id !== null && !FoodModel.PHOTO_ID_PATTERN.test(meal.photo_id)) {
+            throw new HealthError(`${meal.photo_id} is not a photo's id`);
+        }
         meal.list_items = meal.list_items
             .map((item: FoodItem) => FoodModel.check_item(item))
             .filter((item: FoodItem) => item.name !== "" || FoodModel.item_kcal(item) !== null);

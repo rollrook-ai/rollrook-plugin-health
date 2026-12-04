@@ -95,6 +95,7 @@ export function meal(id: string, date: string, list_items: FoodItem[]): Meal {
         kind: "lunch",
         list_items,
         note: "",
+        photo_id: null,
         source: "manual",
         created_at: `${date}T12:30:00+08:00`,
         updated_at: `${date}T12:30:00+08:00`,

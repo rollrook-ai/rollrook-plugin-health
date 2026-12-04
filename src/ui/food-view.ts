@@ -1,25 +1,25 @@
-import type { FoodItem, Meal, MealKind } from "../food-model.js";
+import type { Meal } from "../food-model.js";
 import { FoodModel } from "../food-model.js";
 import { FoodStats } from "../food-stats.js";
 import { HealthModel } from "../health-model.js";
 import { HealthTime } from "../health-time.js";
+import { MealEstimator } from "../meal-estimate.js";
+import { RavenChannel } from "../raven-channel.js";
 import type { BoardControl } from "./board-controls.js";
 import { BoardControls } from "./board-controls.js";
 import { CapsuleBars, ProgressRing } from "./charts.js";
 import { Dom } from "./dom.js";
 import { DomainBars } from "./domain-bars.js";
-import { Fields } from "./fields.js";
 import type { HealthBoard } from "./health-board.js";
 import { Icons } from "./icons.js";
+import { MealSheet } from "./meal-sheet.js";
 import { OverviewView } from "./overview-view.js";
-import { Segmented } from "./segmented.js";
-import { Sheet } from "./sheet.js";
 
 /**
  * The Food page: the chosen day's calories and protein against the goals
  * and the period's average day; each day's calories stacked by protein,
  * carbohydrate and fat with the calorie goal as a line; and the chosen
- * day's meals, each opened in a sheet to change its foods.
+ * day's meals with their photos, each opened in a sheet to change its foods.
  */
 export class FoodView {
     static readonly LIST_MACROS: readonly { key: "protein_g" | "carbs_g" | "fat_g"; label: string; class_name: string }[] = [
@@ -29,6 +29,9 @@ export class FoodView {
     ];
 
     private readonly board: HealthBoard;
+    private readonly estimator: MealEstimator;
+    /** Each photo's thumbnail, drawn once and moved into the list as it redraws. */
+    private readonly map_thumbnails = new Map<string, HTMLElement>();
     private readonly ring_kcal = new ProgressRing("food");
     private readonly ring_protein = new ProgressRing("food");
     private readonly average_kcal = Dom.element("div", "headline");
@@ -41,9 +44,11 @@ export class FoodView {
     /**
      * @param board - the page's board
      * @param host - the element it draws in
+     * @param estimator - asks the assistant to estimate a meal from its photo
      */
-    constructor(board: HealthBoard, host: HTMLElement) {
+    constructor(board: HealthBoard, host: HTMLElement, estimator: MealEstimator = new MealEstimator(new RavenChannel())) {
         this.board = board;
+        this.estimator = estimator;
         this.chart = new CapsuleBars((key: string) => board.select_day(key));
         this.day = BoardControls.day(board);
         const figures = Dom.element("div", "figure-row");
@@ -133,7 +138,12 @@ export class FoodView {
                 Dom.element("span", "meal-title", FoodModel.title(meal)),
                 FoodView.macro_line(totals.protein_g, totals.carbs_g, totals.fat_g),
             );
-            row.append(kind, words, Dom.element("span", "meal-kcal", totals.kcal === null ? "–" : `${Math.round(totals.kcal).toLocaleString("en-GB")}`));
+            row.append(kind, words);
+            if (meal.photo_id !== null) {
+                row.classList.add("has-photo");
+                row.append(this.thumbnail(meal.photo_id));
+            }
+            row.append(Dom.element("span", "meal-kcal", totals.kcal === null ? "–" : `${Math.round(totals.kcal).toLocaleString("en-GB")}`));
             row.addEventListener("click", () => this.open(meal));
             return row;
         }));
@@ -154,122 +164,33 @@ export class FoodView {
         );
     }
 
-    private open(meal: Meal | undefined): void {
-        const board = this.board;
-        const now_clock = HealthTime.clock_of(new Date());
-        let kind: MealKind = meal?.kind ?? FoodModel.kind_at(board.day === board.today ? now_clock : null);
-        const kinds = new Segmented({
-            label: "Meal",
-            list_choices: FoodModel.LIST_KINDS.map((candidate: MealKind) => ({ key: candidate, label: FoodModel.MAP_KIND_TITLES[candidate] })),
-            class_name: "segmented is-full",
-            on_select: (key: string) => {
-                kind = FoodModel.LIST_KINDS.find((candidate: MealKind) => candidate === key) ?? kind;
-                kinds.show(kind);
-            },
-        });
-        const time = Fields.input(meal?.time ?? (board.day === board.today ? now_clock : FoodModel.MAP_KIND_CLOCKS[kind]), "", "time");
-        const rows = Dom.element("div", "food-rows");
-        const header = Dom.element("div", "food-row is-header");
-        for (const text of ["Food", "Portion", "kcal", "Protein", "Carbs", "Fat", ""]) {
-            header.append(Dom.element("span", "", text));
+    private thumbnail(photo_id: string): HTMLElement {
+        const kept = this.map_thumbnails.get(photo_id);
+        if (kept !== undefined) {
+            return kept;
         }
-        const add_row = (item: FoodItem | undefined): void => {
-            const row = Dom.element("div", "food-row");
-            const name = Fields.input(item?.name ?? "", "Food");
-            const portion = Fields.input(item?.portion ?? "", "Portion");
-            const kcal = Fields.number(item?.kcal ?? null, "1");
-            const protein = Fields.number(item?.protein_g ?? null, "0.1");
-            const carbs = Fields.number(item?.carbs_g ?? null, "0.1");
-            const fat = Fields.number(item?.fat_g ?? null, "0.1");
-            for (const [field, label] of [[name, "Food"], [portion, "Portion"], [kcal, "Calories"], [protein, "Protein, grams"], [carbs, "Carbs, grams"], [fat, "Fat, grams"]] as const) {
-                field.setAttribute("aria-label", label);
+        const holder = Dom.element("span", "meal-thumb");
+        this.map_thumbnails.set(photo_id, holder);
+        this.board.photos.thumbnail_url(photo_id).then((url: string | undefined) => {
+            if (url === undefined) {
+                holder.classList.add("is-missing");
+                return;
             }
-            const remove = Dom.icon_button(Icons.MINUS, "Remove the food", "icon-button is-quiet");
-            remove.addEventListener("click", () => row.remove());
-            row.append(name, portion, kcal, protein, carbs, fat, remove);
-            rows.append(row);
-        };
-        for (const item of meal?.list_items ?? []) {
-            add_row(item);
-        }
-        if (meal === undefined) {
-            add_row(undefined);
-        }
-        const add = Dom.element("button", "add-set");
-        add.type = "button";
-        add.append(Dom.icon(Icons.PLUS, "button-icon"), Dom.element("span", "", "Food"));
-        add.addEventListener("click", () => {
-            add_row(undefined);
-            rows.querySelector<HTMLInputElement>(".food-row:last-child input")?.focus();
+            const image = Dom.element("img");
+            image.alt = "";
+            image.decoding = "async";
+            image.addEventListener("load", () => holder.classList.add("is-loaded"), { once: true });
+            image.src = url;
+            holder.append(image);
+        }, (err: unknown) => {
+            console.error(err);
+            holder.classList.add("is-missing");
         });
-        const note = Dom.element("textarea", "form-input note-input");
-        note.rows = 2;
-        note.placeholder = "Note";
-        note.value = meal?.note ?? "";
-        const top = Dom.element("div", "form-pair");
-        top.append(kinds.element, Fields.row("Time", time, "is-compact"));
-        const body = Dom.element("div", "meal-sheet");
-        body.append(top, header, rows, add, note);
-        const sheet_request = {
-            title: meal === undefined ? `Meal, ${HealthTime.day_title(board.day, new Date())}` : FoodModel.MAP_KIND_TITLES[meal.kind],
-            body,
-            confirm_label: meal === undefined ? "Log meal" : "Save",
-            width: 680,
-            on_confirm: () => {
-                const list_items = FoodView.read_items(rows);
-                if (list_items.length === 0) {
-                    const first = rows.querySelector<HTMLInputElement>("input");
-                    Fields.shake(first ?? add);
-                    return false;
-                }
-                const stamp = new Date().toISOString();
-                if (meal !== undefined) {
-                    return board.send({ kind: "update_meal", id: meal.id, changes: { kind, time: time.value === "" ? null : time.value, list_items, note: note.value } });
-                }
-                return board.send({
-                    kind: "add_meal",
-                    meal: {
-                        id: HealthModel.new_id("meal"),
-                        date: board.day,
-                        time: time.value === "" ? null : time.value,
-                        kind,
-                        list_items,
-                        note: note.value,
-                        source: "manual",
-                        created_at: stamp,
-                        updated_at: stamp,
-                    },
-                });
-            },
-        };
-        Sheet.open(meal === undefined ? sheet_request : {
-            ...sheet_request,
-            extra: {
-                label: "Delete",
-                is_destructive: true,
-                action: () => board.send({ kind: "delete_meal", id: meal.id, trash_id: HealthModel.new_id("trash") }),
-            },
-        });
-        kinds.show(kind);
+        return holder;
     }
 
-    private static read_items(rows: HTMLElement): FoodItem[] {
-        const list_items: FoodItem[] = [];
-        for (const row of rows.querySelectorAll<HTMLElement>(".food-row")) {
-            const [name, portion, kcal, protein, carbs, fat] = [...row.querySelectorAll<HTMLInputElement>("input")];
-            if (name === undefined || name.value.trim() === "") {
-                continue;
-            }
-            list_items.push({
-                name: name.value.trim(),
-                portion: portion?.value.trim() ?? "",
-                kcal: kcal === undefined ? null : Fields.read_number(kcal),
-                protein_g: protein === undefined ? null : Fields.read_number(protein),
-                carbs_g: carbs === undefined ? null : Fields.read_number(carbs),
-                fat_g: fat === undefined ? null : Fields.read_number(fat),
-            });
-        }
-        return list_items;
+    private open(meal: Meal | undefined): void {
+        MealSheet.open(this.board, meal, this.estimator);
     }
 
     private static macro_line(protein_g: number | null, carbs_g: number | null, fat_g: number | null): HTMLElement {

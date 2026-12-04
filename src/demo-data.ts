@@ -230,6 +230,7 @@ export class DemoData {
                     kind: demo.kind,
                     list_items: demo.list_items.map((item: FoodItem) => ({ ...item })),
                     note: "",
+                    photo_id: null,
                     source: random() < 0.6 ? "assistant" : "manual",
                     created_at: stamp,
                     updated_at: stamp,

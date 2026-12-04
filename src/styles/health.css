@@ -1839,6 +1839,36 @@ button.meal-row {
     transition: background-color 120ms var(--rr-ease);
 }
 
+button.meal-row.has-photo {
+    grid-template-columns: 86px minmax(0, 1fr) auto auto;
+}
+
+.meal-thumb {
+    width: 36px;
+    height: 36px;
+    margin: -2px 0;
+    overflow: hidden;
+    border-radius: 9px;
+    background: var(--soft);
+}
+
+.meal-thumb.is-missing {
+    display: none;
+}
+
+.meal-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 220ms var(--rr-ease);
+}
+
+.meal-thumb.is-loaded img {
+    opacity: 1;
+}
+
 button.meal-row:hover {
     background: var(--soft);
 }
@@ -1934,6 +1964,226 @@ button.meal-row:active {
 
 .food-row input[type="number"] {
     text-align: center;
+}
+
+input.form-input.is-estimated,
+textarea.form-input.is-estimated {
+    background: color-mix(in srgb, var(--tint-from) 11%, transparent);
+    color: color-mix(in srgb, var(--tint-from) 62%, var(--rr-text));
+    animation: estimated-in 520ms var(--ease-out) both;
+}
+
+@keyframes estimated-in {
+    from { background: color-mix(in srgb, var(--tint-from) 26%, transparent); }
+}
+
+/* A meal's photo and the assistant's estimate */
+
+.meal-top {
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: 16px;
+    margin-bottom: 6px;
+}
+
+.meal-top-fields {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+}
+
+.meal-top-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.meal-top-row .form-row.is-compact {
+    width: 140px;
+}
+
+.photo-tile {
+    position: relative;
+    width: 124px;
+    height: 124px;
+    overflow: hidden;
+    border-radius: var(--radius-inner);
+    background: var(--softer);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint-from) 22%, transparent);
+    transition: background-color 160ms var(--rr-ease), box-shadow 160ms var(--rr-ease);
+}
+
+.photo-tile.has-photo {
+    box-shadow: none;
+}
+
+.photo-tile:not(.has-photo):hover,
+.photo-tile.is-dropping {
+    background: var(--soft);
+}
+
+.photo-tile.is-dropping {
+    box-shadow: inset 0 0 0 2px var(--tint-from);
+}
+
+.photo-tile.is-failed {
+    box-shadow: inset 0 0 0 1.5px var(--danger);
+    animation: shake 320ms var(--rr-ease);
+}
+
+button.photo-pick {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: color-mix(in srgb, var(--tint-from) 80%, var(--rr-text));
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+button.photo-pick:hover,
+button.photo-pick:active {
+    background: transparent;
+}
+
+.photo-tile.is-failed button.photo-pick {
+    color: var(--danger);
+}
+
+.photo-pick-icon {
+    width: 24px;
+    height: 24px;
+}
+
+.photo-pick-icon .icon {
+    stroke-width: 1.7;
+}
+
+.photo-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: photo-in 260ms var(--ease-out) both;
+}
+
+@keyframes photo-in {
+    from { opacity: 0; transform: scale(1.04); }
+}
+
+.photo-tile.is-preparing button.photo-pick {
+    animation: photo-wait 900ms var(--rr-ease) infinite alternate;
+}
+
+@keyframes photo-wait {
+    to { opacity: 0.4; }
+}
+
+.photo-tile.is-scanning::after {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 45%;
+    background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--tint-from) 38%, transparent) 70%, color-mix(in srgb, white 70%, var(--tint-from)) 100%);
+    opacity: 0.85;
+    pointer-events: none;
+    content: "";
+    animation: photo-scan 1500ms var(--rr-ease) infinite alternate;
+}
+
+@keyframes photo-scan {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(222%); }
+}
+
+button.photo-remove {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    padding: 5px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(12, 14, 24, 0.6);
+    color: #ffffff;
+    opacity: 0;
+    transition: opacity 120ms var(--rr-ease), background-color 120ms var(--rr-ease);
+}
+
+button.photo-remove[hidden] {
+    display: none;
+}
+
+.photo-tile:hover button.photo-remove,
+button.photo-remove:focus-visible {
+    opacity: 1;
+}
+
+button.photo-remove:hover {
+    background: rgba(12, 14, 24, 0.8);
+}
+
+button.photo-remove .icon {
+    stroke-width: 2.6;
+}
+
+button.estimate-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 14px 0 12px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--soft);
+    color: color-mix(in srgb, var(--tint-from) 80%, var(--rr-text));
+    font-weight: 600;
+    transition: background-color 140ms var(--rr-ease), color 140ms var(--rr-ease), opacity 140ms var(--rr-ease);
+}
+
+button.estimate-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--tint-from) 17%, transparent);
+}
+
+button.estimate-button:active:not(:disabled) {
+    background: color-mix(in srgb, var(--tint-from) 23%, transparent);
+}
+
+button.estimate-button:disabled {
+    opacity: 0.45;
+}
+
+button.estimate-button.is-busy:disabled {
+    opacity: 1;
+}
+
+button.estimate-button.is-failed {
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    color: var(--danger);
+}
+
+button.estimate-button.is-failed:hover {
+    background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.estimate-spinner .icon {
+    animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
 }
 
 /* Menus */

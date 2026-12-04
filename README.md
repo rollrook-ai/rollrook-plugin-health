@@ -16,7 +16,7 @@ Health for RollRook: keep your training, sleep and meals in one place, by tellin
 
 ## Usage
 
-Tell the assistant things like "bench 80kg 5x5, then pull-ups 3x8", "今天练腿：深蹲 100 5x5", "slept at 1, up at 7:30", "午饭鸡饭一份", or "how have I been sleeping before training days". Or open Health, pick a day and log a workout, a night or a meal. Goals for sleep, workouts a week, calories and protein, and the weight unit, are in Settings.
+Tell the assistant things like "bench 80kg 5x5, then pull-ups 3x8", "今天练腿：深蹲 100 5x5", "slept at 1, up at 7:30", "午饭鸡饭一份", or "how have I been sleeping before training days". Or open Health, pick a day and log a workout, a night or a meal. A meal can carry a photo, pasted with ⌘V, dropped or picked, and Estimate asks the assistant to fill in its foods, calories and macronutrients from it for you to check before saving. Goals for sleep, workouts a week, calories and protein, and the weight unit, are in Settings.
 
 The plugin only asks to talk to the assistant. The exercise animations ship inside the plugin, so it works offline and loads nothing from the network.
 

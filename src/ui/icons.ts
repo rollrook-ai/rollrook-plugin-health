@@ -36,6 +36,10 @@ export class Icons {
     /** The plugin's mark, as `icon.svg` draws it: a heart holding a pulse. */
     static readonly HEALTH = Icons.svg(`<path d="M12 20.5l-7.35-7.45a5 5 0 0 1 7.07-7.07l.28.28.28-.28a5 5 0 0 1 7.07 7.07z"/><path d="M7.25 12h2.25l1.25-2.5 2.5 5 1.25-2.5h2.25"/>`);
     static readonly DOWNLOAD = Icons.svg(`<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>`);
+    static readonly IMAGE_PLUS = Icons.svg(`<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/>`);
+    static readonly SPARKLES = Icons.svg(`<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>`);
+    static readonly ALERT = Icons.svg(`<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>`);
+    static readonly LOADER = Icons.svg(`<path d="M21 12a9 9 0 1 1-6.219-8.56"/>`);
     static readonly MORE = Icons.svg(`<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>`);
 
     /**

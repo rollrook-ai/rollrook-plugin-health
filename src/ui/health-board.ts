@@ -8,6 +8,7 @@ import type { HealthDocument, HealthOp } from "../health-model.js";
 import type { TodayGlance } from "../health-stats.js";
 import { HealthStats } from "../health-stats.js";
 import type { HealthGoals } from "../health-sync.js";
+import { MealPhotos } from "../meal-photos.js";
 import type { Period, PeriodUnit } from "../health-time.js";
 import { HealthTime } from "../health-time.js";
 import type { SleepSummary } from "../sleep-stats.js";
@@ -38,6 +39,9 @@ export class HealthBoard {
     /** The document and the changes sent to the background view. */
     readonly client: HealthClient;
 
+    /** The meals' photos, read once and kept while the page is open. */
+    readonly photos = new MealPhotos();
+
     tab: BoardTab = "overview";
     workout_pane: WorkoutPane = "log";
     unit: BoardUnit = "week";
@@ -56,7 +60,7 @@ export class HealthBoard {
     private list_library_cache: Exercise[] | undefined = undefined;
 
     constructor() {
-        this.client = new HealthClient((message: string) => HealthBoard.toast(message));
+        this.client = new HealthClient((message: string) => this.toast(message));
         this.client.listen(() => this.changed());
     }
 
@@ -95,7 +99,7 @@ export class HealthBoard {
             if (!(err instanceof Error)) {
                 throw err;
             }
-            HealthBoard.toast(err.message);
+            this.toast(err.message);
             return false;
         }
     }
@@ -258,7 +262,12 @@ export class HealthBoard {
         }
     }
 
-    private static toast(message: string): void {
+    /**
+     * Tell the user something in a toast.
+     *
+     * @param message - what to say
+     */
+    toast(message: string): void {
         ui.toast(message).catch((err: unknown) => console.error(err));
     }
 }

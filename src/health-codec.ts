@@ -181,6 +181,7 @@ export class HealthCodec {
             kind: HealthCodec.one_of(record, "kind", FoodModel.LIST_KINDS),
             list_items: HealthCodec.list(record, "list_items").map((item: unknown) => HealthCodec.food_item(item)),
             note: HealthCodec.string(record, "note", ""),
+            photo_id: HealthCodec.nullable_string(record, "photo_id"),
             source: HealthCodec.one_of(record, "source", HealthCodec.LIST_SOURCES),
             created_at: HealthCodec.string(record, "created_at"),
             updated_at: HealthCodec.string(record, "updated_at"),
@@ -285,6 +286,9 @@ export class HealthCodec {
         }
         if (record["time"] !== undefined) {
             changes.time = HealthCodec.nullable_string(record, "time");
+        }
+        if (record["photo_id"] !== undefined) {
+            changes.photo_id = HealthCodec.nullable_string(record, "photo_id");
         }
         if (record["kind"] !== undefined) {
             changes.kind = HealthCodec.one_of(record, "kind", FoodModel.LIST_KINDS);

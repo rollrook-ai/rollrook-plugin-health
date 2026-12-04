@@ -9,6 +9,8 @@ export interface SheetRequest {
     extra?: { label: string; is_destructive: boolean; action: () => void };
     /** Called on confirm; returns false to keep the sheet open, as when a field is wrong. */
     on_confirm: () => boolean;
+    /** Called once as the sheet closes, however it closes. */
+    on_close?: () => void;
     width?: number;
 }
 
@@ -72,9 +74,14 @@ export class Sheet {
     }
 
     private on_closed: () => void = () => undefined;
+    private is_closed = false;
 
     /** Close the sheet. */
     close(): void {
+        if (this.is_closed) {
+            return;
+        }
+        this.is_closed = true;
         document.removeEventListener("keydown", this.on_key, true);
         this.backdrop.classList.remove("is-open");
         this.backdrop.style.pointerEvents = "none";
@@ -83,6 +90,14 @@ export class Sheet {
     }
 
     private show(request: SheetRequest): void {
+        if (request.on_close !== undefined) {
+            const on_close = request.on_close;
+            const on_closed = this.on_closed;
+            this.on_closed = () => {
+                on_closed();
+                on_close();
+            };
+        }
         const card = Dom.element("form", "sheet");
         card.setAttribute("role", "dialog");
         card.setAttribute("aria-modal", "true");
@@ -122,7 +137,7 @@ export class Sheet {
         document.body.append(this.backdrop);
         document.addEventListener("keydown", this.on_key, true);
         requestAnimationFrame(() => this.backdrop.classList.add("is-open"));
-        const first = card.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select");
+        const first = card.querySelector<HTMLElement>("input:not([type=hidden]):not([hidden]), textarea, select");
         (first ?? confirm).focus({ preventScroll: true });
     }
 }

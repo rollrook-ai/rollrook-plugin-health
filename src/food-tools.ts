@@ -83,6 +83,7 @@ export class FoodTools {
             kind: FoodTools.kind(input) ?? FoodModel.kind_at(time ?? HealthTime.clock_of(this.repository.now())),
             list_items,
             note: ToolInput.optional_string(input, "note") ?? "",
+            photo_id: null,
             source: "assistant",
             created_at: stamp,
             updated_at: stamp,
@@ -267,6 +268,7 @@ export class FoodTools {
             items: meal.list_items.map((item: FoodItem) => ({ ...item, kcal_estimated: item.kcal === null ? FoodModel.item_kcal(item) : null })),
             totals: FoodTools.nutrients_view(FoodModel.totals(meal.list_items)),
             note: meal.note,
+            has_photo: meal.photo_id !== null,
         };
     }
 
