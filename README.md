@@ -26,7 +26,7 @@ To build it:
     npm run dev          # the page in a browser, against the SDK's mock host and made-up demo data
     npm test
     npm run build        # dist/, the plugin folder RollRook loads
-    npm run pack         # rollrook.health-1.0.1.rrplugin
+    npm run pack         # rollrook.health-1.1.0.rrplugin
     npm run screenshots  # screenshots/, rendered from the demo in a headless browser
 
 It depends on [@rollrook-ai/sdk](https://github.com/rollrook-ai/rollrook-sdk) and its command line from npm. See the SDK's [protocol](https://github.com/rollrook-ai/rollrook-sdk/blob/main/docs/protocol.md) for how views and the assistant's tools work.
