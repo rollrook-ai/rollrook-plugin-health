@@ -57,7 +57,7 @@ export class ExerciseFilter {
 
     /**
      * @param exercise - an exercise
-     * @returns its card: the moving picture over its names
+     * @returns its card: the picture, playing while the pointer rests on the card, over its names
      */
     static card(exercise: Exercise): HTMLButtonElement {
         const card = Dom.element("button", "exercise-card");
@@ -69,6 +69,7 @@ export class ExerciseFilter {
             Dom.element("span", "exercise-card-detail", exercise.zh === "" ? exercise.equipment : `${ExerciseLibrary.english(exercise)} · ${exercise.equipment}`),
         );
         card.append(ExerciseMedia.picture(exercise, "exercise-card-media"), names);
+        ExerciseMedia.play_on_hover(card);
         return card;
     }
 }

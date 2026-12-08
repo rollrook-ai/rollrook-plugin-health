@@ -189,6 +189,7 @@ export class WorkoutView {
         const body = Dom.element("div", "log-exercise-body");
         body.append(this.sets_table(session, item));
         const media = exercise === undefined ? Dom.element("span", "log-exercise-media") : ExerciseMedia.picture(exercise, "log-exercise-media");
+        ExerciseMedia.play_on_hover(media);
         card.append(media, head, body);
         return card;
     }

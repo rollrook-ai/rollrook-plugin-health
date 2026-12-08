@@ -41,7 +41,7 @@ export class ExerciseSheet {
         if (records !== undefined) {
             words.append(ExerciseSheet.bests(records, board));
         }
-        top.append(ExerciseMedia.picture(exercise, "exercise-sheet-media"), words);
+        top.append(ExerciseMedia.moving_picture(exercise, "exercise-sheet-media"), words);
         body.append(top);
         if (exercise.list_steps.length > 0) {
             const steps = Dom.element("ol", "steps");
