@@ -1,6 +1,6 @@
 import "@rollrook-ai/sdk/theme.css";
 import "./styles/health.css";
-import { events, theme, ui } from "@rollrook-ai/sdk";
+import { theme, ui, visibility } from "@rollrook-ai/sdk";
 import manifest from "../rollrook-plugin.json";
 import { HealthError } from "./health-error.js";
 import { HealthMigration } from "./health-migration.js";
@@ -28,6 +28,7 @@ if (import.meta.env.DEV) {
  * tinted in its domain's colours.
  */
 class HealthPage {
+    /** How often the page redraws while it shows, so today and the times stay current. */
     static readonly MINUTE_MS = 60_000;
 
     static readonly LIST_TABS: readonly { key: BoardTab; label: string; icon: string }[] = [
@@ -100,16 +101,7 @@ class HealthPage {
                 food.render();
             }
         });
-        events.on("visibility", (change) => {
-            if (change.is_shown) {
-                board.changed();
-            }
-        });
-        setInterval(() => {
-            if (document.visibilityState === "visible") {
-                board.changed();
-            }
-        }, HealthPage.MINUTE_MS);
+        visibility.every(HealthPage.MINUTE_MS, () => board.changed());
         board.changed();
         await board.start();
     }
