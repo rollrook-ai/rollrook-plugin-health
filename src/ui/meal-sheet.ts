@@ -321,8 +321,12 @@ export class MealSheet {
 
     private async load_photo(photo_id: string): Promise<void> {
         this.tile.classList.add("is-preparing");
-        const photo = await this.board.photos.photo(photo_id);
-        this.tile.classList.remove("is-preparing");
+        let photo: MealPhoto | undefined = undefined;
+        try {
+            photo = await this.board.photos.photo(photo_id);
+        } finally {
+            this.tile.classList.remove("is-preparing");
+        }
         if (photo !== undefined && this.photo === undefined && this.is_photo_kept) {
             this.photo = photo;
             this.render_photo();
@@ -363,6 +367,7 @@ export class MealSheet {
     private render_photo(): void {
         const photo = this.photo;
         this.tile.classList.toggle("has-photo", photo !== undefined);
+        this.tile.classList.toggle("is-scanning", this.estimate_state.kind === "busy" && photo !== undefined);
         this.remove_photo.hidden = photo === undefined;
         if (photo === undefined) {
             this.pick.replaceChildren(Dom.icon(Icons.IMAGE_PLUS, "photo-pick-icon"), Dom.element("span", "photo-pick-label", "Photo"));
