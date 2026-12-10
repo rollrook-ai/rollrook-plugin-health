@@ -5,7 +5,7 @@ import type { FoodItem, Meal } from "../src/food-model.js";
 import type { HealthDocument, HealthOp } from "../src/health-model.js";
 import type { HealthGoals } from "../src/health-sync.js";
 import type { Session, WorkSet } from "../src/workout-model.js";
-import { NOW, build, food, item, meal, night, session, sets } from "./fixtures.js";
+import { NOW, build, cardio_set, food, item, meal, night, session, sets } from "./fixtures.js";
 
 const NO_PROFILE: BodyProfile = { height_cm: null, age_years: null, sex: null, weight_kg: null };
 const PROFILE: BodyProfile = { height_cm: 178, age_years: 32, sex: "male", weight_kg: 75 };
@@ -338,5 +338,15 @@ describe("training", () => {
         expect(BodyScores.aerobic_minutes(document(), by_id("rope"))).toEqual({ moderate: 0, vigorous: 3 });
         const bike = session("bike", "2026-12-27", [item("0798", sets(2, 1, null))]);
         expect(BodyScores.aerobic_minutes(document(), bike)).toEqual({ moderate: 10, vigorous: 0 });
+    });
+
+    it("counts a cardio set's own minutes, and estimates only the sets without them", () => {
+        const timed = (duration_min: number | null) => cardio_set(duration_min, null);
+        const run = { ...session("timed", "2026-12-27", [item("0685", [timed(25), timed(5)])]), duration_min: 60 };
+        expect(BodyScores.aerobic_minutes(document(), run)).toEqual({ moderate: 0, vigorous: 30 });
+        const mixed = { ...session("part", "2026-12-27", [item("0685", [timed(20)]), item("0798", [timed(null)]), item("0294", sets(3, 10, 12))]), duration_min: 60 };
+        expect(BodyScores.aerobic_minutes(document(), mixed)).toEqual({ moderate: 10, vigorous: 20 });
+        const untimed = session("bare", "2026-12-27", [item("0685", [timed(12)]), item("0798", sets(2, 1, null))]);
+        expect(BodyScores.aerobic_minutes(document(), untimed)).toEqual({ moderate: 10, vigorous: 12 });
     });
 });

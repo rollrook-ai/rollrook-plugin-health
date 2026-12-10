@@ -78,8 +78,9 @@ Core (`waist`) work does not count towards a region. Arm sets count direct arm w
 
 **Minutes** of the library's cardio exercises (`body_part` cardio) are worked out as follows:
 
-- A workout with a duration gives each cardio exercise the share of that duration its work sets are of the workout's work sets; a workout of cardio alone gives it all.
-- A workout without a duration is estimated conservatively: 5 minutes per set of steady cardio (runs, rides, the elliptical, the stepmill, incline walking), 1 minute per set of a drill (burpees, jumps, mountain climbers).
+- A cardio set logged with its time counts that time.
+- A set without one, as every set was before sets carried a time and distance, is estimated. A workout with a duration gives it its share of the time left after the timed sets, by its share of the workout's untimed work sets; a workout of cardio alone gives it all.
+- An untimed set in a workout without a duration is estimated conservatively: 5 minutes per set of steady cardio (runs, rides, the elliptical, the stepmill, incline walking), 1 minute per set of a drill (burpees, jumps, mountain climbers).
 - Runs, jump rope, burpees, jumps and similar count as vigorous; walking, cycling at an easy pace, the elliptical and the rest count as moderate. The two lists are `SET_VIGOROUS_CARDIO` and `SET_STEADY_CARDIO` in the code.
 
 ## The figure

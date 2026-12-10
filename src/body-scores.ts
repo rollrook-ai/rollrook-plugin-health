@@ -904,6 +904,11 @@ export class BodyScores {
     }
 
     /**
+     * A cardio set with a duration counts its own minutes. A set logged
+     * without one, as before sets carried a duration, is estimated: from the
+     * workout's length left after the timed sets, shared by work sets, or
+     * else conservatively per set.
+     *
      * @param document - the document
      * @param session - a workout
      * @returns its aerobic minutes, moderate and vigorous
@@ -913,19 +918,22 @@ export class BodyScores {
         if (list_cardio.length === 0) {
             return { moderate: 0, vigorous: 0 };
         }
-        const work_sets = (list_items: readonly SessionExercise[]): number => list_items.reduce((sum: number, item: SessionExercise) => sum + item.list_sets.filter((set: WorkSet) => set.kind === "work").length, 0);
-        const all_sets = work_sets(session.list_exercises);
+        const list_work = session.list_exercises.flatMap((item: SessionExercise) => item.list_sets.filter((set: WorkSet) => set.kind === "work"));
+        const timed_total = list_work.reduce((sum: number, set: WorkSet) => sum + (set.duration_min ?? 0), 0);
+        const untimed_total = list_work.filter((set: WorkSet) => set.duration_min === null).length;
         let moderate = 0;
         let vigorous = 0;
         for (const item of list_cardio) {
-            const sets = item.list_sets.filter((set: WorkSet) => set.kind === "work").length;
-            let minutes: number;
-            if (session.duration_min !== null && all_sets > 0) {
-                minutes = session.duration_min * (sets / all_sets);
-            } else if (session.duration_min !== null) {
-                minutes = session.duration_min / list_cardio.length;
-            } else {
-                minutes = sets * (BodyScores.SET_STEADY_CARDIO.has(item.exercise_id) ? BodyScores.STEADY_SET_MIN : BodyScores.INTERVAL_SET_MIN);
+            const list_sets = item.list_sets.filter((set: WorkSet) => set.kind === "work");
+            const untimed = list_sets.filter((set: WorkSet) => set.duration_min === null).length;
+            let minutes = list_sets.reduce((sum: number, set: WorkSet) => sum + (set.duration_min ?? 0), 0);
+            if (untimed > 0) {
+                const remaining = session.duration_min === null ? null : Math.max(0, session.duration_min - timed_total);
+                if (remaining !== null && untimed_total > 0) {
+                    minutes += remaining * (untimed / untimed_total);
+                } else {
+                    minutes += untimed * (BodyScores.SET_STEADY_CARDIO.has(item.exercise_id) ? BodyScores.STEADY_SET_MIN : BodyScores.INTERVAL_SET_MIN);
+                }
             }
             if (BodyScores.SET_VIGOROUS_CARDIO.has(item.exercise_id)) {
                 vigorous += minutes;
