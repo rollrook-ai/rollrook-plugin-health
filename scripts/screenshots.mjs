@@ -32,6 +32,9 @@ class ScreenshotRun {
     /** The body region whose breakdown the overview's screenshot shows. */
     static BODY_REGION = "Heart";
 
+    /** The cardio screenshot steps back from the workout's day to the week's run. */
+    static CARDIO_DAYS_BACK = 3;
+
     /** The overview shows the Monday before, whose regions run from a low arms score to full legs. */
     static BODY_DAYS_BACK = 6;
 
@@ -125,6 +128,11 @@ class ScreenshotRun {
         await page.locator("#workout .log-card button[aria-label='Day before']").click();
         await ScreenshotRun.settle(page);
         await ScreenshotRun.save(page, `workout-${scheme}`);
+        for (let day = 0; day < ScreenshotRun.CARDIO_DAYS_BACK; day += 1) {
+            await page.locator("#workout .log-card button[aria-label='Day before']").click();
+        }
+        await ScreenshotRun.settle(page);
+        await ScreenshotRun.save(page, `cardio-${scheme}`);
         await page.locator("button.segment", { hasText: "Library" }).click();
         await ScreenshotRun.settle(page);
         await ScreenshotRun.save(page, `library-${scheme}`);

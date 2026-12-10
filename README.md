@@ -8,6 +8,8 @@ Health for RollRook: keep your training, sleep and meals in one place, by tellin
 
 ![A day's workout, set by set, beside the history and records](screenshots/workout-light.png)
 
+![A run logged by time and distance, with its pace](screenshots/cardio-light.png)
+
 ![The exercise library](screenshots/library-dark.png)
 
 ![A week of sleep as a timeline, and a night's log](screenshots/sleep-light.png)
