@@ -60,14 +60,22 @@ export class DemoData {
             { exercise_id: "0405", sets: 3, reps: 10, start_kg: 16, step_kg: 1 },
             { exercise_id: "0251", sets: 3, reps: 10, start_kg: null, step_kg: 0 },
         ],
+        Run: [
+            { exercise_id: "0685", sets: 1, reps: 1, start_kg: null, step_kg: 0 },
+        ],
+        Ride: [
+            { exercise_id: "2138", sets: 1, reps: 1, start_kg: null, step_kg: 0 },
+        ],
     };
 
-    /** The weekday (Monday 0) each program day falls on, and the hour it starts. */
-    static readonly LIST_WEEK: readonly { day: number; name: string; hour: string }[] = [
-        { day: 0, name: "Push", hour: "18:40" },
-        { day: 1, name: "Pull", hour: "19:05" },
-        { day: 3, name: "Legs", hour: "18:30" },
-        { day: 5, name: "Upper", hour: "10:15" },
+    /** The weekday (Monday 0) each program day falls on, the hour it starts, and its shortest and longest length in minutes. */
+    static readonly LIST_WEEK: readonly { day: number; name: string; hour: string; min_minutes: number; max_minutes: number }[] = [
+        { day: 0, name: "Push", hour: "18:40", min_minutes: 52, max_minutes: 82 },
+        { day: 1, name: "Pull", hour: "19:05", min_minutes: 52, max_minutes: 82 },
+        { day: 2, name: "Run", hour: "07:10", min_minutes: 28, max_minutes: 38 },
+        { day: 3, name: "Legs", hour: "18:30", min_minutes: 52, max_minutes: 82 },
+        { day: 5, name: "Upper", hour: "10:15", min_minutes: 52, max_minutes: 82 },
+        { day: 6, name: "Ride", hour: "08:00", min_minutes: 40, max_minutes: 55 },
     ];
 
     static readonly LIST_BREAKFASTS: readonly FoodItem[][] = [
@@ -137,7 +145,7 @@ export class DemoData {
                     date,
                     started_at: slot.hour,
                     title: slot.name,
-                    duration_min: 52 + Math.round(random() * 30),
+                    duration_min: slot.min_minutes + Math.round(random() * (slot.max_minutes - slot.min_minutes)),
                     note: "",
                     list_exercises,
                     source: random() < 0.55 ? "assistant" : "manual",
