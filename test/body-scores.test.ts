@@ -185,6 +185,7 @@ describe("the abdomen", () => {
         expect(contributor(abdomen, "energy").value).toBe("2,000 of 2,049 kcal");
         expect(contributor(abdomen, "energy").score).toBe(100);
         expect(contributor(abdomen, "energy").note).toBeNull();
+        expect(contributor(abdomen, "energy").fallback).toBeNull();
         expect(contributor(abdomen, "protein").value).toBe("100 of 120 g");
         expect(contributor(abdomen, "protein").score).toBe(67);
         expect(contributor(abdomen, "protein_distribution").score).toBe(67);
@@ -207,6 +208,7 @@ describe("the abdomen", () => {
         const abdomen = region(score(day(), { date: "2026-12-26", goals }).list_regions, "abdomen");
         expect(contributor(abdomen, "energy").value).toBe("2,000 of 2,200 kcal");
         expect(contributor(abdomen, "energy").note).toContain("calorie goal");
+        expect(contributor(abdomen, "energy").fallback).toBe("your calorie goal");
         expect(contributor(abdomen, "protein").score).toBe(33);
         expect(contributor(abdomen, "protein").note).toContain("protein goal");
         expect(contributor(abdomen, "protein_distribution").value).toBe("2 meals with 38 g or more");
@@ -216,6 +218,7 @@ describe("the abdomen", () => {
     it("leaves energy and protein without data when there is neither a measure nor a goal, and uses 25 g a meal", () => {
         const abdomen = region(score(day(), { date: "2026-12-26" }).list_regions, "abdomen");
         expect(contributor(abdomen, "energy").score).toBeNull();
+        expect(contributor(abdomen, "energy").fallback).toBeNull();
         expect(contributor(abdomen, "energy").note).toContain("Settings");
         expect(contributor(abdomen, "protein").score).toBeNull();
         expect(contributor(abdomen, "protein_distribution").note).toContain("25 g");
@@ -232,6 +235,7 @@ describe("the abdomen", () => {
         expect(last_meal.value).toBe("1h 40m before bed");
         expect(last_meal.score).toBe(33);
         expect(last_meal.note).toContain("usual bedtime");
+        expect(last_meal.fallback).toBe("your usual bedtime");
     });
 });
 

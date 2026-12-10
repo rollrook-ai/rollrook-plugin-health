@@ -49,6 +49,8 @@ export interface ScoreContributor {
     suggestion: string;
     /** What it was judged against when the guideline could not be used, or why it has no data. */
     note: string | null;
+    /** A few words naming what stood in for the guideline, as "your calorie goal", or null when the guideline was used. */
+    fallback: string | null;
 }
 
 /** A region's score and how it was made. */
@@ -98,8 +100,8 @@ export interface AerobicMinutes {
     vigorous: number;
 }
 
-/** A contributor before its share is worked out. */
-export type ContributorDraft = Omit<ScoreContributor, "share">;
+/** A contributor before its share is worked out; it names a fallback only when one stood in. */
+export type ContributorDraft = Omit<ScoreContributor, "share" | "fallback"> & { fallback?: string | null };
 
 /**
  * Scores each region of the body from 0 to 100 against published guidelines
@@ -413,6 +415,7 @@ export class BodyScores {
         const list_contributors = list_drafts.map((draft: ContributorDraft) => ({
             ...draft,
             score: draft.score === null ? null : Math.round(draft.score),
+            fallback: draft.score === null ? null : draft.fallback ?? null,
             share: draft.score === null || weight_with_data === 0 ? 0 : Math.round((draft.weight / weight_with_data) * 1000) / 1000,
         }));
         if (weight_with_data === 0) {
@@ -579,6 +582,7 @@ export class BodyScores {
                 suggestion: energy_deviation !== null && energy_deviation > 0
                     ? "Trim one snack or a portion of rice or pasta to come back within 10% of your needs."
                     : "Add a snack or a larger portion at dinner to come within 10% of your needs.",
+                fallback: need === null ? "your calorie goal" : null,
                 note: list_meals.length === 0
                     ? "No meals logged on this day."
                     : need === null
@@ -597,6 +601,7 @@ export class BodyScores {
                 weight: 0.35,
                 source: BodyScores.SOURCE_PROTEIN,
                 suggestion: "Add a palm-sized portion of meat, fish, tofu or eggs, or a protein shake.",
+                fallback: protein_need === null ? "your protein goal" : null,
                 note: list_meals.length === 0
                     ? "No meals logged on this day."
                     : protein_need === null
@@ -675,6 +680,7 @@ export class BodyScores {
             weight: 0.15,
             source: BodyScores.SOURCE_DISTRIBUTION,
             suggestion: `Put about ${Math.round(threshold)} g of protein in each of three or four meals rather than most of it in one.`,
+            fallback: weight_kg !== null ? null : protein_goal !== null ? "a quarter of your protein goal" : "25 g a meal",
             note: !has_data
                 ? "No meal with protein logged on this day."
                 : weight_kg !== null
@@ -705,6 +711,7 @@ export class BodyScores {
         const that_night = input.document.list_sleep.find((entry: SleepEntry) => entry.date === HealthTime.shift_key(input.date, 1));
         let bed: number | null = null;
         let note: string | null = null;
+        let fallback: string | null = null;
         if (that_night !== undefined && that_night.bed_at !== null) {
             bed = evening_start + SleepStats.offset(that_night, that_night.bed_at);
         } else {
@@ -714,6 +721,7 @@ export class BodyScores {
             if (mean_offset !== null) {
                 bed = evening_start + mean_offset;
                 note = "That night's bedtime is not logged; your usual bedtime is used.";
+                fallback = "your usual bedtime";
             }
         }
         if (bed === null) {
@@ -725,6 +733,7 @@ export class BodyScores {
             value: `${HealthTime.duration_text(Math.max(0, gap))} before bed`,
             score: BodyScores.curve(BodyScores.LIST_LAST_MEAL_CURVE, gap),
             note,
+            fallback,
         };
     }
 
