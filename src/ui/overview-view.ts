@@ -1,5 +1,6 @@
 import { HealthTime } from "../health-time.js";
 import { Weight } from "../weight.js";
+import { BodyHero } from "./body-hero.js";
 import type { CapsuleBar } from "./charts.js";
 import { CapsuleBars, ProgressRing } from "./charts.js";
 import { Dom } from "./dom.js";
@@ -22,9 +23,9 @@ export interface OverviewCard {
 }
 
 /**
- * The Overview page: rings for today's targets (training days this week,
- * last night's sleep, today's calories and protein) and one chart for each
- * domain over the period.
+ * The Overview page: the body with the day's scores, rings for today's
+ * targets (training days this week, last night's sleep, today's calories
+ * and protein) and one chart for each domain over the period.
  */
 export class OverviewView {
     private readonly board: HealthBoard;
@@ -36,6 +37,7 @@ export class OverviewView {
     private readonly card_workout: OverviewCard;
     private readonly card_sleep: OverviewCard;
     private readonly card_food: OverviewCard;
+    private readonly hero: BodyHero;
 
     /**
      * @param board - the page's board
@@ -51,14 +53,16 @@ export class OverviewView {
         rings.append(this.ring_workout.element, this.ring_sleep.element, this.ring_kcal.element, this.ring_protein.element);
         const charts = Dom.element("div", "chart-grid");
         charts.append(this.card_workout.element, this.card_sleep.element, this.card_food.element);
+        this.hero = new BodyHero(board);
         const page = Dom.element("div", "page-stack");
-        page.append(rings, charts);
+        page.append(this.hero.element, rings, charts);
         this.host.append(page);
     }
 
     /** Draw the page from the board. */
     render(): void {
         const board = this.board;
+        this.hero.render();
         const goals = board.goals;
         const glance = board.glance;
         this.ring_workout.show({

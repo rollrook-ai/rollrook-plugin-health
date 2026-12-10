@@ -35,6 +35,16 @@ export class RavenChannel implements AssistantChannel {
         return answer.answer;
     }
 
+    /**
+     * Start a conversation with the assistant and show it to the user.
+     *
+     * @param prompt - what to ask, as the user would
+     */
+    async discuss(prompt: string): Promise<void> {
+        const conversation_id = await raven.ask(prompt);
+        await raven.open(conversation_id);
+    }
+
     private static async ask_with_pictures(prompt: string, list_pictures: AssistantPicture[]): Promise<string> {
         const params: JsonObject = {
             prompt,

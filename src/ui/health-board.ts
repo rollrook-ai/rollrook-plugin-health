@@ -1,4 +1,6 @@
 import { ui } from "@rollrook-ai/sdk";
+import type { BodyProfile, BodyScoreReport } from "../body-scores.js";
+import { BodyScores } from "../body-scores.js";
 import type { BodyPart, Exercise } from "../exercise-library.js";
 import { ExerciseLibrary } from "../exercise-library.js";
 import type { FoodSummary } from "../food-stats.js";
@@ -58,6 +60,8 @@ export class HealthBoard {
     private food_cache: FoodSummary | undefined = undefined;
     private glance_cache: TodayGlance | undefined = undefined;
     private list_library_cache: Exercise[] | undefined = undefined;
+    private body_key = "";
+    private body_cache: BodyScoreReport | undefined = undefined;
 
     constructor() {
         this.client = new HealthClient((message: string) => this.toast(message));
@@ -122,6 +126,32 @@ export class HealthBoard {
     /** Today, YYYY-MM-DD. */
     get today(): string {
         return HealthTime.date_key(new Date());
+    }
+
+    /** The body measures the user set. */
+    get profile(): BodyProfile {
+        return this.client.profile;
+    }
+
+    /** The body scores of the day picked, rescored each minute while that day is today. */
+    get body_scores(): BodyScoreReport {
+        const now = new Date();
+        const document = this.document;
+        const key = [
+            document.revision,
+            document.list_sessions.length,
+            document.list_sleep.length,
+            document.list_meals.length,
+            this.day,
+            this.day === this.today ? HealthTime.clock_of(now) : "",
+            JSON.stringify(this.goals),
+            JSON.stringify(this.profile),
+        ].join("|");
+        if (key !== this.body_key || this.body_cache === undefined) {
+            this.body_key = key;
+            this.body_cache = BodyScores.score({ document, date: this.day, now, profile: this.profile, goals: this.goals });
+        }
+        return this.body_cache;
     }
 
     /** The period the charts show. */
