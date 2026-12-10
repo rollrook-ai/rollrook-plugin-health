@@ -90,6 +90,12 @@ export class BodyFigure {
     /** How full a region without data is drawn. */
     static readonly NEUTRAL_LEVEL = 0.3;
 
+    /** A score's light rises with its power, so the gap between a middling and a good score shows. */
+    static readonly LEVEL_CURVE = 1.6;
+
+    /** How much of the warning red a region just under WARN_BELOW takes; it reaches all of it at 0. */
+    static readonly WARN_MIN = 0.4;
+
     static readonly CAMERA_FOV = 20;
 
     static readonly CAMERA_DISTANCE = 5.6;
@@ -164,19 +170,19 @@ export class BodyFigure {
             }
             vec3 toward = normalize(v_view);
             float facing = clamp(dot(normal, toward), 0.0, 1.0);
-            float rim = pow(1.0 - facing, 2.6);
+            float rim = pow(1.0 - facing, 3.0);
             float key = clamp(dot(normal, normalize(vec3(-0.45, 0.75, 0.55))), 0.0, 1.0);
+            float shade = mix(0.8 + 0.2 * key, 0.66 + 0.34 * key, u_dark);
             vec3 ray = normalize(v_world - cameraPosition);
             vec3 to_heart = u_heart - cameraPosition;
             float along = dot(to_heart, ray);
             float miss = length(to_heart - ray * along);
             float window = (1.0 - smoothstep(0.55 * u_heart_radius, 1.15 * u_heart_radius, miss)) * step(length(v_world - cameraPosition), along);
-            float solid = level * level;
-            float fill = mix(0.015, mix(0.9, 0.7, u_dark), solid) * mix(0.62 + 0.38 * key, 0.5 + 0.5 * key, u_dark) * mix(1.0, mix(0.42, 0.3, u_dark), window);
-            float edge = rim * mix(0.22, 1.0, level);
-            float core = ((0.08 + 0.5 * key * key) * (0.45 + 0.55 * level) + rim * 0.25) * mix(0.8, 1.0, u_dark);
-            float alpha = mix(fill + edge, core, u_core) + focus * 0.2;
-            alpha *= mix(1.0, 0.6, u_dim * (1.0 - focus));
+            float fill = mix(0.03, mix(0.86, 0.68, u_dark), level) * shade * mix(1.0, mix(0.42, 0.3, u_dark), window);
+            float edge = rim * (0.07 + 0.6 * level * level);
+            float core = (0.3 + 0.5 * key) * mix(0.3, 1.0, level) + rim * (0.12 + 0.4 * level);
+            float alpha = mix(fill + edge, core, u_core) + warning * 0.14 + focus * 0.18;
+            alpha *= mix(1.0, 0.55, u_dim * (1.0 - focus));
             vec3 color = mix(u_ink, u_warn, warning);
             gl_FragColor = vec4(color, clamp(alpha * u_gain, 0.0, 1.0));
         }
@@ -342,9 +348,9 @@ export class BodyFigure {
             if (level === undefined || warning === undefined) {
                 continue;
             }
-            level.target = look.score === null ? BodyFigure.NEUTRAL_LEVEL : 0.12 + 0.88 * (look.score / 100);
+            level.target = look.score === null ? BodyFigure.NEUTRAL_LEVEL : (look.score / 100) ** BodyFigure.LEVEL_CURVE;
             warning.target = look.score !== null && look.score < BodyFigure.WARN_BELOW
-                ? 0.3 + 0.25 * ((BodyFigure.WARN_BELOW - look.score) / BodyFigure.WARN_BELOW)
+                ? BodyFigure.WARN_MIN + (1 - BodyFigure.WARN_MIN) * ((BodyFigure.WARN_BELOW - look.score) / BodyFigure.WARN_BELOW)
                 : 0;
         }
         this.selected = selected;
