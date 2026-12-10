@@ -130,6 +130,8 @@ export class HealthCodec {
             weight_kg: HealthCodec.nullable_number(record, "weight_kg"),
             rir: HealthCodec.nullable_number(record, "rir"),
             kind: HealthCodec.one_of(record, "kind", ["work", "warmup"] as const),
+            duration_min: HealthCodec.nullable_number(record, "duration_min"),
+            distance_km: HealthCodec.nullable_number(record, "distance_km"),
         });
     }
 

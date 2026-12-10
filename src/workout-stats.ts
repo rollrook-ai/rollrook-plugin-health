@@ -7,7 +7,7 @@ import type { Session, SessionExercise, WorkSet } from "./workout-model.js";
 import { WorkoutModel } from "./workout-model.js";
 
 /** What a record is of. */
-export type RecordMetric = "weight" | "e1rm" | "set_volume" | "reps" | "volume";
+export type RecordMetric = "weight" | "e1rm" | "set_volume" | "reps" | "volume" | "distance" | "duration";
 
 /** How an exercise went in one workout. */
 export interface ExerciseEntry {
@@ -25,6 +25,12 @@ export interface ExerciseEntry {
     best_set_volume: number;
     /** The most reps in one work set. */
     best_reps: number;
+    /** Whether its work sets were measured by time or distance, as cardio is. */
+    is_timed: boolean;
+    /** Σ minutes of its work sets. */
+    duration_min: number;
+    /** Σ kilometres of its work sets. */
+    distance_km: number;
 }
 
 /** How an exercise in a workout compares with the last time it was done. */
@@ -32,8 +38,8 @@ export interface Progression {
     direction: "up" | "down" | "same" | "first";
     /** The change as a fraction of last time, or null the first time. */
     change: number | null;
-    /** What is compared: volume when there is load, reps otherwise. */
-    basis: "volume" | "reps";
+    /** What is compared: distance or time for cardio, volume when there is load, reps otherwise. */
+    basis: "volume" | "reps" | "distance" | "duration";
     previous: ExerciseEntry | undefined;
 }
 
@@ -55,6 +61,10 @@ export interface ExerciseRecords {
     e1rm: { value: number; date: string } | null;
     set_volume: { value: number; date: string } | null;
     reps: { value: number; date: string } | null;
+    /** The farthest in one workout, in kilometres. */
+    distance: { value: number; date: string } | null;
+    /** The longest in one workout, in minutes. */
+    duration: { value: number; date: string } | null;
     sessions: number;
     last_date: string;
 }
@@ -92,6 +102,10 @@ export interface PeriodSummary {
     work_sets: number;
     total_reps: number;
     duration_min: number;
+    /** Σ minutes of timed work sets: cardio, mostly. */
+    cardio_min: number;
+    /** Σ kilometres of work sets. */
+    distance_km: number;
     previous_sessions: number;
     previous_volume: number;
     previous_work_sets: number;
@@ -121,7 +135,7 @@ export class WorkoutStats {
     /** A secondary muscle counts this much of a set. */
     static readonly SECONDARY_SHARE = 0.5;
 
-    static readonly LIST_METRICS: readonly RecordMetric[] = ["weight", "e1rm", "set_volume", "reps"];
+    static readonly LIST_METRICS: readonly RecordMetric[] = ["weight", "e1rm", "set_volume", "reps", "distance", "duration"];
 
     /**
      * @param weight_kg - the load
@@ -172,6 +186,30 @@ export class WorkoutStats {
 
     /**
      * @param session - a workout
+     * @returns how many of its work sets were of reps, not of time or distance
+     */
+    static session_lifted_sets(session: Session): number {
+        return WorkoutStats.work_sets(session).filter((set: WorkSet) => !WorkoutModel.is_timed(set)).length;
+    }
+
+    /**
+     * @param session - a workout
+     * @returns the minutes of its timed work sets
+     */
+    static session_set_minutes(session: Session): number {
+        return Math.round(WorkoutStats.work_sets(session).reduce((sum: number, set: WorkSet) => sum + (set.duration_min ?? 0), 0) * 10) / 10;
+    }
+
+    /**
+     * @param session - a workout
+     * @returns the kilometres of its work sets
+     */
+    static session_distance(session: Session): number {
+        return Math.round(WorkoutStats.work_sets(session).reduce((sum: number, set: WorkSet) => sum + (set.distance_km ?? 0), 0) * 100) / 100;
+    }
+
+    /**
+     * @param session - a workout
      * @param item - one of its exercises
      * @returns how that exercise went
      */
@@ -202,6 +240,9 @@ export class WorkoutStats {
             best_e1rm,
             best_set_volume,
             best_reps,
+            is_timed: list_work.some((set: WorkSet) => WorkoutModel.is_timed(set)),
+            duration_min: Math.round(list_work.reduce((sum: number, set: WorkSet) => sum + (set.duration_min ?? 0), 0) * 10) / 10,
+            distance_km: Math.round(list_work.reduce((sum: number, set: WorkSet) => sum + (set.distance_km ?? 0), 0) * 100) / 100,
         };
     }
 
@@ -238,12 +279,12 @@ export class WorkoutStats {
                 previous = entry;
             }
         }
-        const basis = current.volume > 0 || (previous?.volume ?? 0) > 0 ? "volume" : "reps";
+        const basis = WorkoutStats.basis(current, previous);
         if (previous === undefined) {
             return { direction: "first", change: null, basis, previous };
         }
-        const now_value = basis === "volume" ? current.volume : current.total_reps;
-        const before_value = basis === "volume" ? previous.volume : previous.total_reps;
+        const now_value = WorkoutStats.basis_value(current, basis);
+        const before_value = WorkoutStats.basis_value(previous, basis);
         if (before_value <= 0) {
             return { direction: now_value > 0 ? "up" : "same", change: null, basis, previous };
         }
@@ -313,6 +354,8 @@ export class WorkoutStats {
                     e1rm: null,
                     set_volume: null,
                     reps: null,
+                    distance: null,
+                    duration: null,
                     sessions: 0,
                     last_date: session.date,
                 };
@@ -330,8 +373,14 @@ export class WorkoutStats {
                 if (entry.best_set_volume > 0 && (records.set_volume === null || entry.best_set_volume > records.set_volume.value)) {
                     records.set_volume = { value: entry.best_set_volume, date: session.date };
                 }
-                if (entry.top_weight === null && (records.reps === null || entry.best_reps > records.reps.value)) {
+                if (entry.top_weight === null && !entry.is_timed && (records.reps === null || entry.best_reps > records.reps.value)) {
                     records.reps = { value: entry.best_reps, date: session.date };
+                }
+                if (entry.distance_km > 0 && (records.distance === null || entry.distance_km > records.distance.value)) {
+                    records.distance = { value: entry.distance_km, date: session.date };
+                }
+                if (entry.duration_min > 0 && (records.duration === null || entry.duration_min > records.duration.value)) {
+                    records.duration = { value: entry.duration_min, date: session.date };
                 }
                 map_records.set(item.exercise_id, records);
             }
@@ -399,6 +448,8 @@ export class WorkoutStats {
             work_sets: WorkoutStats.total(list_sessions, WorkoutStats.session_sets),
             total_reps,
             duration_min: WorkoutStats.total(list_sessions, (session: Session) => session.duration_min ?? 0),
+            cardio_min: WorkoutStats.total(list_sessions, WorkoutStats.session_set_minutes),
+            distance_km: Math.round(list_sessions.reduce((sum: number, session: Session) => sum + WorkoutStats.session_distance(session), 0) * 100) / 100,
             previous_sessions: list_previous.length,
             previous_volume: WorkoutStats.total(list_previous, WorkoutStats.session_volume),
             previous_work_sets: WorkoutStats.total(list_previous, WorkoutStats.session_sets),
@@ -489,11 +540,44 @@ export class WorkoutStats {
             if (entry.best_set_volume > 0) {
                 map_values.set("set_volume", Math.max(map_values.get("set_volume") ?? 0, entry.best_set_volume));
             }
-            if (entry.top_weight === null) {
+            if (entry.top_weight === null && !entry.is_timed) {
                 map_values.set("reps", Math.max(map_values.get("reps") ?? 0, entry.best_reps));
+            }
+            if (entry.distance_km > 0) {
+                map_values.set("distance", Math.max(map_values.get("distance") ?? 0, entry.distance_km));
+            }
+            if (entry.duration_min > 0) {
+                map_values.set("duration", Math.max(map_values.get("duration") ?? 0, entry.duration_min));
             }
         }
         return map_values;
+    }
+
+    private static work_sets(session: Session): WorkSet[] {
+        return session.list_exercises.flatMap((item: SessionExercise) => item.list_sets.filter((set: WorkSet) => set.kind === "work"));
+    }
+
+    private static basis(current: ExerciseEntry, previous: ExerciseEntry | undefined): Progression["basis"] {
+        if (current.distance_km > 0 && (previous === undefined || previous.distance_km > 0)) {
+            return "distance";
+        }
+        if (current.is_timed || previous?.is_timed === true) {
+            return "duration";
+        }
+        return current.volume > 0 || (previous?.volume ?? 0) > 0 ? "volume" : "reps";
+    }
+
+    private static basis_value(entry: ExerciseEntry, basis: Progression["basis"]): number {
+        switch (basis) {
+            case "distance":
+                return entry.distance_km;
+            case "duration":
+                return entry.duration_min;
+            case "volume":
+                return entry.volume;
+            case "reps":
+                return entry.total_reps;
+        }
     }
 
     private static total(list_sessions: readonly Session[], value_of: (session: Session) => number): number {

@@ -10,7 +10,7 @@ import { food, item, meal, night, NOW, sample, session, sets } from "./fixtures.
 describe("HealthModel", () => {
     it("starts a new user with nothing", () => {
         const document = HealthModel.empty();
-        expect(document.version).toBe(2);
+        expect(document.version).toBe(3);
         expect(document.list_sessions).toEqual([]);
         expect(document.list_sleep).toEqual([]);
         expect(document.list_meals).toEqual([]);
@@ -136,7 +136,7 @@ describe("HealthCodec", () => {
     });
 
     it("refuses a set with a negative weight and a meal of no known kind", () => {
-        expect(() => HealthCodec.work_set({ reps: 5, weight_kg: -3, rir: null, kind: "work" })).toThrow(HealthError);
+        expect(() => HealthCodec.work_set({ reps: 5, weight_kg: -3, rir: null, kind: "work", duration_min: null, distance_km: null })).toThrow(HealthError);
         expect(() => HealthCodec.meal({ ...meal("m", "2026-12-26", []), kind: "brunch" })).toThrow(HealthError);
     });
 });

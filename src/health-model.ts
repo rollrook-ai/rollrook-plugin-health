@@ -69,7 +69,7 @@ export type HealthOp =
  * the domain's rules and returns a new document.
  */
 export class HealthModel {
-    static readonly VERSION = 2;
+    static readonly VERSION = 3;
 
     /** How many deletions the trash keeps. */
     static readonly TRASH_LIMIT = 50;

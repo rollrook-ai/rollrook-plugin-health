@@ -1261,6 +1261,19 @@ button.log-exercise-names:hover {
     gap: 8px;
 }
 
+.sets.is-cardio .set-row {
+    grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr) 30px;
+}
+
+.set-pace {
+    color: var(--rr-secondary-text);
+    font-size: 13px;
+    font-weight: 500;
+    font-feature-settings: var(--tabular);
+    text-align: center;
+    white-space: nowrap;
+}
+
 .set-row.is-header {
     color: var(--rr-tertiary-text);
     font-size: 11.5px;

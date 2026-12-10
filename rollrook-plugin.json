@@ -207,7 +207,7 @@
         },
         {
           "name": "log_workout",
-          "description": "Log training for a day: each exercise from the library with its sets. Weights are in kg unless unit is lb. When the day has a workout already, the exercises are added to it, unless new_workout is true. Returns the workout with each exercise compared with the last time it was done, and any records it set.",
+          "description": "Log training for a day: each exercise from the library with its sets. Weights are in kg unless unit is lb. Cardio (runs, rides, rowing and the rest of the library's cardio) is logged by duration_min and distance_km instead of reps. When the day has a workout already, the exercises are added to it, unless new_workout is true. Returns the workout with each exercise compared with the last time it was done, and any records it set.",
           "input": {
             "type": "object",
             "properties": {
@@ -247,7 +247,8 @@
                         "properties": {
                           "reps": {
                             "type": "integer",
-                            "minimum": 0
+                            "minimum": 0,
+                            "description": "Reps done; leave out for a set of time or distance alone, such as a run."
                           },
                           "weight": {
                             "type": [
@@ -265,18 +266,25 @@
                           "warmup": {
                             "type": "boolean",
                             "description": "A warm-up set, left out of volume and records."
+                          },
+                          "duration_min": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "For cardio and timed sets: how long it lasted, in minutes (27.5 for 27:30)."
+                          },
+                          "distance_km": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "For cardio: how far, in kilometres (0.4 for 400 m, miles × 1.609)."
                           }
                         },
-                        "required": [
-                          "reps"
-                        ],
                         "additionalProperties": false
                       },
                       "description": "Each set in order."
                     },
                     "notation": {
                       "type": "string",
-                      "description": "Instead of sets: the sets written short, such as 80kg 5x5, 3x8-12 60kg rir 2, 12,10,8 @ 20, bw 3x12."
+                      "description": "Instead of sets: the sets written short, such as 80kg 5x5, 3x8-12 60kg rir 2, 12,10,8 @ 20, bw 3x12; for cardio 5 km in 28 min, 45 min, 6x400m, 3x60s, 骑车 45 分钟."
                     },
                     "note": {
                       "type": "string"
@@ -361,7 +369,8 @@
                         "properties": {
                           "reps": {
                             "type": "integer",
-                            "minimum": 0
+                            "minimum": 0,
+                            "description": "Reps done; leave out for a set of time or distance alone, such as a run."
                           },
                           "weight": {
                             "type": [
@@ -379,18 +388,25 @@
                           "warmup": {
                             "type": "boolean",
                             "description": "A warm-up set, left out of volume and records."
+                          },
+                          "duration_min": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "For cardio and timed sets: how long it lasted, in minutes (27.5 for 27:30)."
+                          },
+                          "distance_km": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "For cardio: how far, in kilometres (0.4 for 400 m, miles × 1.609)."
                           }
                         },
-                        "required": [
-                          "reps"
-                        ],
                         "additionalProperties": false
                       },
                       "description": "Each set in order."
                     },
                     "notation": {
                       "type": "string",
-                      "description": "Instead of sets: the sets written short, such as 80kg 5x5, 3x8-12 60kg rir 2, 12,10,8 @ 20, bw 3x12."
+                      "description": "Instead of sets: the sets written short, such as 80kg 5x5, 3x8-12 60kg rir 2, 12,10,8 @ 20, bw 3x12; for cardio 5 km in 28 min, 45 min, 6x400m, 3x60s, 骑车 45 分钟."
                     },
                     "note": {
                       "type": "string"
@@ -419,7 +435,8 @@
                         "properties": {
                           "reps": {
                             "type": "integer",
-                            "minimum": 0
+                            "minimum": 0,
+                            "description": "Reps done; leave out for a set of time or distance alone, such as a run."
                           },
                           "weight": {
                             "type": [
@@ -437,18 +454,25 @@
                           "warmup": {
                             "type": "boolean",
                             "description": "A warm-up set, left out of volume and records."
+                          },
+                          "duration_min": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "For cardio and timed sets: how long it lasted, in minutes (27.5 for 27:30)."
+                          },
+                          "distance_km": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "For cardio: how far, in kilometres (0.4 for 400 m, miles × 1.609)."
                           }
                         },
-                        "required": [
-                          "reps"
-                        ],
                         "additionalProperties": false
                       },
                       "description": "Each set in order."
                     },
                     "notation": {
                       "type": "string",
-                      "description": "Instead of sets: the sets written short, such as 80kg 5x5, 3x8-12 60kg rir 2, 12,10,8 @ 20, bw 3x12."
+                      "description": "Instead of sets: the sets written short, such as 80kg 5x5, 3x8-12 60kg rir 2, 12,10,8 @ 20, bw 3x12; for cardio 5 km in 28 min, 45 min, 6x400m, 3x60s, 骑车 45 分钟."
                     },
                     "note": {
                       "type": "string"

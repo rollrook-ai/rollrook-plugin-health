@@ -269,10 +269,10 @@ describe("today, still under way", () => {
 
 describe("training", () => {
     const hard_and_soft: WorkSet[] = [
-        { reps: 8, weight_kg: 40, rir: null, kind: "warmup" },
+        { reps: 8, weight_kg: 40, rir: null, kind: "warmup", duration_min: null, distance_km: null },
         ...sets(3, 5, 82.5),
-        { reps: 5, weight_kg: 82.5, rir: 2, kind: "work" },
-        { reps: 5, weight_kg: 70, rir: 4, kind: "work" },
+        { reps: 5, weight_kg: 82.5, rir: 2, kind: "work", duration_min: null, distance_km: null },
+        { reps: 5, weight_kg: 70, rir: 4, kind: "work", duration_min: null, distance_km: null },
     ];
     const document = (): HealthDocument => build([
         workout(session("bench-early", "2026-12-07", [item("0025", sets(3, 5, 80))])),
@@ -285,8 +285,8 @@ describe("training", () => {
     ]);
 
     it("counts hard sets per muscle group, leaving out warm-ups and sets far from failure", () => {
-        expect(BodyScores.is_hard({ reps: 5, weight_kg: 80, rir: 3, kind: "work" })).toBe(true);
-        expect(BodyScores.is_hard({ reps: 5, weight_kg: 80, rir: 3.5, kind: "work" })).toBe(false);
+        expect(BodyScores.is_hard({ reps: 5, weight_kg: 80, rir: 3, kind: "work", duration_min: null, distance_km: null })).toBe(true);
+        expect(BodyScores.is_hard({ reps: 5, weight_kg: 80, rir: 3.5, kind: "work", duration_min: null, distance_km: null })).toBe(false);
         const torso = region(score(document()).list_regions, "torso");
         expect(contributor(torso, "hard_sets").value).toBe("Chest 4, Back 5, Shoulders 0 hard sets");
         expect(contributor(torso, "hard_sets").score).toBe(30);

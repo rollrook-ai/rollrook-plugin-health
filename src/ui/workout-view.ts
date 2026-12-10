@@ -1,6 +1,9 @@
 import type { BodyPart, Exercise } from "../exercise-library.js";
 import { ExerciseLibrary } from "../exercise-library.js";
+import { HealthError } from "../health-error.js";
 import { HealthTime } from "../health-time.js";
+import { SetNotation } from "../set-notation.js";
+import { ToolInput } from "../tool-input.js";
 import { Weight } from "../weight.js";
 import type { Session, SessionExercise, WorkSet } from "../workout-model.js";
 import { WorkoutModel } from "../workout-model.js";
@@ -21,7 +24,7 @@ import { WorkoutLog } from "./workout-log.js";
 
 /**
  * The Workout page. Log: the day's exercises, each with its moving picture,
- * its sets of weight and reps, how it compares with last time and any
+ * its sets of weight and reps, or of time and distance for cardio, how it compares with last time and any
  * record it set, beside a short history and the latest records. Library:
  * every exercise, searched and filtered by body part, opened in a sheet.
  */
@@ -36,7 +39,7 @@ export class WorkoutView {
     static readonly RECORD_COUNT = 6;
 
     /** The records the Records card lists: those a lifter reads as a best. */
-    static readonly SET_SHOWN_RECORDS: ReadonlySet<RecordMetric> = new Set<RecordMetric>(["weight", "e1rm", "reps"]);
+    static readonly SET_SHOWN_RECORDS: ReadonlySet<RecordMetric> = new Set<RecordMetric>(["weight", "e1rm", "reps", "distance", "duration"]);
 
     /** How many library cards show before Show more. */
     static readonly LIBRARY_PAGE = 48;
@@ -195,6 +198,9 @@ export class WorkoutView {
     }
 
     private sets_table(session: Session, item: SessionExercise): HTMLElement {
+        if (WorkoutModel.is_cardio(this.board.document, item.exercise_id)) {
+            return this.cardio_table(session, item);
+        }
         const board = this.board;
         const unit = board.weight_unit;
         const table = Dom.element("div", "sets");
@@ -245,6 +251,68 @@ export class WorkoutView {
         return table;
     }
 
+    private cardio_table(session: Session, item: SessionExercise): HTMLElement {
+        const board = this.board;
+        const table = Dom.element("div", "sets is-cardio");
+        const header = Dom.element("div", "set-row is-header");
+        header.append(Dom.element("span", "", "Set"), Dom.element("span", "", "Time"), Dom.element("span", "", "km"), Dom.element("span", "", "Pace"), Dom.element("span"));
+        table.append(header);
+        let work_index = 0;
+        item.list_sets.forEach((set: WorkSet, index: number) => {
+            const row = Dom.element("div", set.kind === "warmup" ? "set-row is-warmup" : "set-row");
+            const kind = Dom.element("button", "set-index", set.kind === "warmup" ? "W" : String(++work_index));
+            kind.type = "button";
+            kind.title = set.kind === "warmup" ? "Make it a work set" : "Make it a warm-up";
+            kind.addEventListener("click", () => this.write_set(session, item, index, { ...set, kind: set.kind === "warmup" ? "work" : "warmup" }));
+            const time = Fields.input(set.duration_min === null ? "" : SetNotation.clock_text(set.duration_min), "min");
+            time.className = "set-input";
+            time.inputMode = "decimal";
+            time.title = "Minutes, or minutes and seconds as 27:30";
+            time.dataset["focus"] = `${item.id}-${index}-time`;
+            time.setAttribute("aria-label", `Set ${index + 1} time`);
+            time.addEventListener("change", () => {
+                let duration_min: number | null;
+                try {
+                    duration_min = SetNotation.read_clock(time.value);
+                } catch (err: unknown) {
+                    if (err instanceof HealthError) {
+                        Fields.shake(time);
+                        return;
+                    }
+                    throw err;
+                }
+                this.write_set(session, item, index, { ...set, duration_min });
+            });
+            const distance = Fields.number(set.distance_km, "0.01");
+            distance.className = "set-input";
+            distance.placeholder = "–";
+            distance.dataset["focus"] = `${item.id}-${index}-distance`;
+            distance.setAttribute("aria-label", `Set ${index + 1} distance in kilometres`);
+            distance.addEventListener("change", () => {
+                const value = Fields.read_number(distance);
+                if (value !== null && value < 0) {
+                    Fields.shake(distance);
+                    return;
+                }
+                this.write_set(session, item, index, { ...set, distance_km: value === null || value === 0 ? null : value });
+            });
+            const pace = Dom.element("span", "set-pace", set.duration_min !== null && set.distance_km !== null ? SetNotation.pace_text(set.duration_min, set.distance_km) : "–");
+            const remove = Dom.icon_button(Icons.MINUS, "Remove the set", "icon-button is-quiet set-remove");
+            remove.addEventListener("click", () => WorkoutLog.change_sets(board, session, item.id, item.list_sets.filter((_kept: WorkSet, kept_index: number) => kept_index !== index)));
+            row.append(kind, time, distance, pace, remove);
+            table.append(row);
+        });
+        const add = Dom.element("button", "add-set");
+        add.type = "button";
+        add.append(Dom.icon(Icons.PLUS, "button-icon"), Dom.element("span", "", "Set"));
+        add.addEventListener("click", () => {
+            const last = item.list_sets.at(-1) ?? WorkoutModel.NEW_CARDIO_SET;
+            WorkoutLog.change_sets(board, session, item.id, [...item.list_sets, { ...last, kind: "work" }]);
+        });
+        table.append(add);
+        return table;
+    }
+
     private write_set(session: Session, item: SessionExercise, index: number, set: WorkSet): void {
         WorkoutLog.change_sets(this.board, session, item.id, item.list_sets.map((kept: WorkSet, kept_index: number) => kept_index === index ? set : kept));
     }
@@ -266,8 +334,23 @@ export class WorkoutView {
             const row = Dom.element("button", "history-row");
             row.type = "button";
             row.classList.toggle("is-selected", date === board.day);
-            const sets = list_day.reduce((sum: number, session: Session) => sum + WorkoutStats.session_sets(session), 0);
+            const sets = list_day.reduce((sum: number, session: Session) => sum + WorkoutStats.session_lifted_sets(session), 0);
             const volume = list_day.reduce((sum: number, session: Session) => sum + WorkoutStats.session_volume(session), 0);
+            const minutes = list_day.reduce((sum: number, session: Session) => sum + WorkoutStats.session_set_minutes(session), 0);
+            const distance = list_day.reduce((sum: number, session: Session) => sum + WorkoutStats.session_distance(session), 0);
+            const list_details: string[] = [];
+            if (sets > 0) {
+                list_details.push(ToolInput.count_text(sets, "set"));
+                if (volume > 0) {
+                    list_details.push(Weight.volume(volume, board.weight_unit));
+                }
+            }
+            if (distance > 0) {
+                list_details.push(SetNotation.distance_text(distance));
+            }
+            if (minutes > 0) {
+                list_details.push(SetNotation.duration_text(minutes));
+            }
             const day = HealthTime.day_start(date);
             const badge = Dom.element("span", "date-badge");
             badge.append(
@@ -277,7 +360,7 @@ export class WorkoutView {
             const words = Dom.element("span", "history-words");
             words.append(
                 Dom.element("span", "history-title", list_day.map((session: Session) => WorkoutModel.session_title(board.document, session)).join(" · ")),
-                Dom.element("span", "history-detail", `${sets} sets · ${Weight.volume(volume, board.weight_unit)}`),
+                Dom.element("span", "history-detail", list_details.join(" · ")),
             );
             row.append(badge, words);
             row.addEventListener("click", () => board.select_day(date));
@@ -354,12 +437,30 @@ export class WorkoutView {
         return card;
     }
 
+    static readonly MAP_RECORD_NAMES: Readonly<Record<RecordMetric, string>> = {
+        weight: "Heaviest",
+        e1rm: "Best 1RM",
+        set_volume: "Best set",
+        reps: "Most reps",
+        volume: "Volume",
+        distance: "Farthest",
+        duration: "Longest",
+    };
+
     private static record_value(event: RecordEvent, board: HealthBoard): string {
-        return event.metric === "reps" ? `${event.value} reps` : Weight.format(event.value, board.weight_unit);
+        switch (event.metric) {
+            case "reps":
+                return ToolInput.count_text(event.value, "rep");
+            case "distance":
+                return SetNotation.distance_text(event.value);
+            case "duration":
+                return SetNotation.duration_text(event.value);
+            default:
+                return Weight.format(event.value, board.weight_unit);
+        }
     }
 
     private static record_text(event: RecordEvent, board: HealthBoard): string {
-        const name = event.metric === "weight" ? "Heaviest" : event.metric === "e1rm" ? "Best 1RM" : event.metric === "set_volume" ? "Best set" : "Most reps";
-        return `${name}: ${WorkoutView.record_value(event, board)}`;
+        return `${WorkoutView.MAP_RECORD_NAMES[event.metric]}: ${WorkoutView.record_value(event, board)}`;
     }
 }

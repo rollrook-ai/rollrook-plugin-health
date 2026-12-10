@@ -8,7 +8,7 @@ import type { HealthBoard } from "./health-board.js";
 
 /**
  * The changes the page makes to the day's training: exercises added with
- * last time's sets to start from, sets changed, added and removed, and
+ * last time's sets to start from (one half-hour set for cardio never done before), sets changed, added and removed, and
  * exercises taken out, each sent to the background view as one change.
  */
 export class WorkoutLog {
@@ -78,13 +78,16 @@ export class WorkoutLog {
     private static item(board: HealthBoard, exercise_id: string): SessionExercise {
         const last = WorkoutStats.history(board.document, exercise_id).filter((entry: ExerciseEntry) => entry.session.date <= board.day).at(-1);
         const list_last_sets = last?.item.list_sets.filter((set: WorkSet) => set.kind === "work") ?? [];
+        const is_cardio = WorkoutModel.is_cardio(board.document, exercise_id);
         return {
             id: HealthModel.new_id("item"),
             exercise_id,
             note: "",
             list_sets: list_last_sets.length > 0
                 ? list_last_sets.map((set: WorkSet) => ({ ...set, rir: null }))
-                : Array.from({ length: WorkoutModel.NEW_SET_COUNT }, () => ({ ...WorkoutModel.NEW_SET })),
+                : is_cardio
+                    ? [{ ...WorkoutModel.NEW_CARDIO_SET }]
+                    : Array.from({ length: WorkoutModel.NEW_SET_COUNT }, () => ({ ...WorkoutModel.NEW_SET })),
         };
     }
 }

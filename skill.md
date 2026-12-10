@@ -7,7 +7,7 @@ description: Keep the user's training, sleep and eating in the Health plugin, an
 
 The user keeps three logs in the Health plugin:
 
-- **Workouts.** One day's training: its exercises from the library in order, each with sets of reps at a weight (kg; none for bodyweight), reps in reserve when the user said, warm-ups marked.
+- **Workouts.** One day's training: its exercises from the library in order, each with sets of reps at a weight (kg; none for bodyweight), reps in reserve when the user said, warm-ups marked. Cardio (the library's `cardio` body part: runs, rides, rowing, the elliptical) is logged by time and distance instead: a set's `duration_min` and `distance_km`, with its pace worked out.
 - **Sleep.** One night a day, kept under the day the user woke up: bedtime, wake time, time asleep, quality from 1 to 5, a note.
 - **Meals.** Breakfast, lunch, dinner or a snack on a day, with its foods: name, portion, and calories and macronutrients in grams where known.
 
@@ -19,6 +19,7 @@ Log with `log_workout`. Read every exercise and number the user gave; never inve
 
 - **Exercises.** Name each as the user did, in their language (卧推, 深蹲, bench press, pull-ups); a common lift's short name finds it. When a name could mean several moves (哑铃推, "rows"), the tool answers with candidates: pick the one the user's words fit, or ask. Search `list_exercises` when they name the equipment. Add with `add_exercise` only when nothing in the library fits.
 - **Sets.** `5x5`, `5×5` and `5组5次` are five sets of five; `3x8-12` takes 10; `12,10,8` is three sets; `80kg 5x5`, `5x5 @ 80` and `5x5 80公斤` are at 80 kg. Pass a list, or `notation` in these forms.
+- **Cardio.** "Ran 5 km in 28 min" is one set of `{ "duration_min": 28, "distance_km": 5 }` on the run, or the notation `5 km in 28 min`; "骑车 45 分钟" is the stationary bike with `45 min` (or `{ "duration_min": 45 }`). Times may be `27:30`, `1:05:00`, `1.5 h` or `60s`; distances `5k`, `400m`, `3 mi` (kept in km); intervals `6x400m` or `4x5min` are that many sets. Leave reps out of a cardio set. Give the time whenever the user says it: the heart score counts a cardio set's own minutes, and estimates only sets without them.
 - **Weights** in kg, or `unit: "lb"` when the user speaks in pounds. Leave the weight out for bodyweight; give the added load for weighted moves.
 - **RIR** only when the user says how close to failure they were ("还能做两个" is 2, 力竭 is 0). **Warm-ups** (热身) are marked; they stay out of volume and records.
 - **The day** is today unless the user says otherwise. A day already holding a workout gets the new exercises added to it; pass `new_workout: true` only for a separate session the same day.
@@ -50,7 +51,7 @@ Find ids with `list_workouts`, `list_sleep` (or the day) and `list_meals` unless
 
 ## Questions
 
-- **Training.** `training_summary` sums a week, month or year beside the one before: workouts, volume (Σ weight × reps of work sets), sets by body part and muscle, records. `exercise_history` and `personal_records` follow one lift. The estimated one-rep max uses Epley on sets of 12 reps or fewer.
+- **Training.** `training_summary` sums a week, month or year beside the one before: workouts, volume (Σ weight × reps of work sets), sets by body part and muscle, records. `exercise_history` and `personal_records` follow one lift; for cardio they give the farthest and longest workouts, and `training_summary` gives `cardio_minutes` and `distance_km`. The estimated one-rep max uses Epley on sets of 12 reps or fewer.
 - **Sleep.** `sleep_summary`: average time asleep, average bed and wake times, their spread (standard deviation in minutes; lower is more regular), nights on goal.
 - **Food.** `nutrition_summary`: the average logged day, days on the calorie goal (within 10%) and the protein goal.
 - **Body scores.** The overview shows a body whose regions carry a score from 0 to 100; `body_scores` gives them for a day (today by default). Head is sleep (duration, regularity as the spread of mid-sleep, timing, rated quality); chest, back and shoulders, arms and legs are training (weekly hard sets against 10–20 per muscle group, recovery spacing, the 4-week estimated 1RM trend, and for legs the acute:chronic load ratio); abdomen is the day's eating (energy against Mifflin–St Jeor needs, protein at 1.6 g/kg, protein spread over meals, the last meal 3 h before bed); heart is aerobic minutes against WHO's 150 a week, average sleep and strength days. Every contributor carries its value, score, share, source and a suggestion; a `null` score means nothing was logged, not zero, and a `note` says when a goal stood in for a guideline because height, age, sex or weight is not set. The heart score is estimated, with no heart-rate data: say so when you explain it. Today's eating is in progress, judged against targets prorated by the time of day. When the user asks why a region scores low, name its weakest contributor and its value, and give its suggestion in your own words.

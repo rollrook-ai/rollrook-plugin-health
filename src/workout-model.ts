@@ -15,6 +15,10 @@ export interface WorkSet {
     /** Reps in reserve: how many more the user could have done, or null when not said. */
     rir: number | null;
     kind: SetKind;
+    /** How long the set lasted, in minutes, for cardio such as a run or a ride; null when not said. */
+    duration_min: number | null;
+    /** How far it went, in kilometres; null when not said. */
+    distance_km: number | null;
 }
 
 /** One exercise done in a workout, with its sets in order. */
@@ -58,10 +62,39 @@ export class WorkoutModel {
 
     static readonly MAX_DURATION_MIN = 24 * 60;
 
+    /** The longest distance one set may cover, in kilometres: past an ultramarathon or a long ride. */
+    static readonly MAX_DISTANCE_KM = 1000;
+
+    /** A set's minutes are kept to the second. */
+    static readonly SECONDS_PER_MINUTE = 60;
+
+    /** A set's distance is kept to ten metres. */
+    static readonly DISTANCE_STEPS_PER_KM = 100;
+
     /** The sets a newly picked exercise starts with when it was never done before. */
     static readonly NEW_SET_COUNT = 3;
 
-    static readonly NEW_SET: WorkSet = { reps: 10, weight_kg: null, rir: null, kind: "work" };
+    static readonly NEW_SET: WorkSet = { reps: 10, weight_kg: null, rir: null, kind: "work", duration_min: null, distance_km: null };
+
+    /** The set a newly picked cardio exercise starts with when it was never done before. */
+    static readonly NEW_CARDIO_SET: WorkSet = { reps: 0, weight_kg: null, rir: null, kind: "work", duration_min: 30, distance_km: null };
+
+    /**
+     * @param document - the document
+     * @param exercise_id - an exercise
+     * @returns whether it is cardio, logged by time and distance rather than reps and load
+     */
+    static is_cardio(document: HealthDocument, exercise_id: string): boolean {
+        return ExerciseLibrary.find(document.list_exercises, exercise_id)?.body_part === "cardio";
+    }
+
+    /**
+     * @param set - a set
+     * @returns whether it was measured by time or distance
+     */
+    static is_timed(set: WorkSet): boolean {
+        return set.duration_min !== null || set.distance_km !== null;
+    }
 
     /**
      * @param list_sessions - workouts
@@ -128,11 +161,23 @@ export class WorkoutModel {
         if (set.kind !== "work" && set.kind !== "warmup") {
             throw new HealthError(`${String(set.kind)} is not work or warmup`);
         }
+        if (set.duration_min !== null && (!Number.isFinite(set.duration_min) || set.duration_min <= 0 || set.duration_min > WorkoutModel.MAX_DURATION_MIN)) {
+            throw new HealthError(`${set.duration_min} is not a set's minutes`);
+        }
+        if (set.distance_km !== null && (!Number.isFinite(set.distance_km) || set.distance_km <= 0 || set.distance_km > WorkoutModel.MAX_DISTANCE_KM)) {
+            throw new HealthError(`${set.distance_km} km is not a distance`);
+        }
         return {
             reps: set.reps,
             weight_kg: set.weight_kg === null ? null : Weight.round(set.weight_kg),
             rir: set.rir === null ? null : Math.round(set.rir * 2) / 2,
             kind: set.kind,
+            duration_min: set.duration_min === null
+                ? null
+                : Math.max(1, Math.round(set.duration_min * WorkoutModel.SECONDS_PER_MINUTE)) / WorkoutModel.SECONDS_PER_MINUTE,
+            distance_km: set.distance_km === null
+                ? null
+                : Math.max(1, Math.round(set.distance_km * WorkoutModel.DISTANCE_STEPS_PER_KM)) / WorkoutModel.DISTANCE_STEPS_PER_KM,
         };
     }
 

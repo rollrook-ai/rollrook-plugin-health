@@ -1,6 +1,7 @@
 import type { Exercise } from "../exercise-library.js";
 import { ExerciseLibrary } from "../exercise-library.js";
 import { HealthTime } from "../health-time.js";
+import { SetNotation } from "../set-notation.js";
 import { Weight } from "../weight.js";
 import type { ExerciseRecords } from "../workout-stats.js";
 import { WorkoutStats } from "../workout-stats.js";
@@ -74,6 +75,12 @@ export class ExerciseSheet {
         }
         if (records.reps !== null && records.weight === null) {
             list_cells.push({ value: String(records.reps.value), label: "Most reps" });
+        }
+        if (records.distance !== null) {
+            list_cells.push({ value: SetNotation.distance_text(records.distance.value), label: "Farthest" });
+        }
+        if (records.duration !== null) {
+            list_cells.push({ value: SetNotation.duration_text(records.duration.value), label: "Longest" });
         }
         list_cells.push({ value: String(records.sessions), label: records.sessions === 1 ? "Workout" : "Workouts" });
         for (const cell of list_cells) {

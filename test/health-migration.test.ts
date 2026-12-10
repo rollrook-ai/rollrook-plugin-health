@@ -16,7 +16,7 @@ const WORKOUT_FILE = {
         duration_min: 62,
         note: "",
         template_id: "template-push",
-        list_exercises: [{ id: "item-a", exercise_id: "0025", note: "", list_sets: [{ reps: 5, weight_kg: 80, rir: null, kind: "work" }] }],
+        list_exercises: [{ id: "item-a", exercise_id: "0025", note: "", list_sets: [{ reps: 5, weight_kg: 80, rir: null, kind: "work", duration_min: null, distance_km: null }] }],
         source: "assistant",
         created_at: "2026-11-30T10:40:00.000Z",
         updated_at: "2026-11-30T10:40:00.000Z",
@@ -74,8 +74,42 @@ describe("HealthMigration", () => {
         });
         expect(migrated.document.version).toBe(HealthModel.VERSION);
         const old = migrated.document.list_sessions[0];
-        expect(old?.list_exercises[0]?.list_sets[0]).toEqual({ reps: 5, weight_kg: 60, rir: null, kind: "work" });
+        expect(old?.list_exercises[0]?.list_sets[0]).toEqual({ reps: 5, weight_kg: 60, rir: null, kind: "work", duration_min: null, distance_km: null });
         expect(old?.source).toBe("manual");
+    });
+
+    it("gives every set of a format 2 file a duration and a distance, in the trash too", () => {
+        const set = { reps: 5, weight_kg: 80, rir: null, kind: "work" };
+        const workout = {
+            id: "w-old",
+            date: "2026-12-01",
+            started_at: null,
+            title: "",
+            duration_min: 40,
+            note: "",
+            list_exercises: [{ id: "i-old", exercise_id: "0025", note: "", list_sets: [set, { ...set, kind: "warmup" }] }],
+            source: "manual",
+            created_at: "2026-12-01T10:00:00.000Z",
+            updated_at: "2026-12-01T10:00:00.000Z",
+        };
+        const migrated = HealthMigration.upgrade({
+            version: 2,
+            revision: 7,
+            list_sessions: [workout],
+            list_exercises: [],
+            list_sleep: [],
+            list_meals: [],
+            list_measurements: [],
+            list_trash: [{ id: "trash-a", deleted_at: "2026-12-02T00:00:00.000Z", list_sessions: [{ ...workout, id: "w-gone" }], list_sleep: [], list_meals: [] }],
+        });
+        expect(migrated.is_upgraded).toBe(true);
+        expect(migrated.document.version).toBe(3);
+        expect(migrated.document.revision).toBe(7);
+        expect(migrated.document.list_sessions[0]?.list_exercises[0]?.list_sets).toEqual([
+            { reps: 5, weight_kg: 80, rir: null, kind: "work", duration_min: null, distance_km: null },
+            { reps: 5, weight_kg: 80, rir: null, kind: "warmup", duration_min: null, distance_km: null },
+        ]);
+        expect(migrated.document.list_trash[0]?.list_sessions[0]?.list_exercises[0]?.list_sets[0]?.duration_min).toBeNull();
     });
 
     it("reads a current file as it is", () => {

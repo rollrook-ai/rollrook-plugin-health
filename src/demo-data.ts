@@ -23,7 +23,7 @@ export interface DemoMeal {
 
 /**
  * Thirteen weeks of made-up health for the mock host and the screenshots:
- * a four-day split whose loads creep up, nights that run short midweek
+ * a four-day split whose loads creep up, a run and a ride each week, nights that run short midweek
  * and long at weekends, and three meals most days with a snack on some.
  * Loaded only in development.
  */
@@ -34,6 +34,12 @@ export class DemoData {
 
     /** The share of days without a night or a meal logged. */
     static readonly SKIP_SHARE = 0.08;
+
+    /** The demo's cardio, by exercise, at its pace in minutes per kilometre: an easy run and a steady ride. */
+    static readonly MAP_CARDIO_PACE: Readonly<Record<string, number>> = { "0685": 5.6, "2138": 2.2 };
+
+    /** How far a cardio session's pace strays either way, as a share. */
+    static readonly PACE_SPREAD = 0.06;
 
     static readonly MAP_PROGRAM: Readonly<Record<string, readonly DemoLift[]>> = {
         Push: [
@@ -61,10 +67,10 @@ export class DemoData {
             { exercise_id: "0251", sets: 3, reps: 10, start_kg: null, step_kg: 0 },
         ],
         Run: [
-            { exercise_id: "0685", sets: 1, reps: 1, start_kg: null, step_kg: 0 },
+            { exercise_id: "0685", sets: 1, reps: 0, start_kg: null, step_kg: 0 },
         ],
         Ride: [
-            { exercise_id: "2138", sets: 1, reps: 1, start_kg: null, step_kg: 0 },
+            { exercise_id: "2138", sets: 1, reps: 0, start_kg: null, step_kg: 0 },
         ],
     };
 
@@ -133,11 +139,12 @@ export class DemoData {
                     continue;
                 }
                 const index = list_sessions.length;
+                const duration_min = slot.min_minutes + Math.round(random() * (slot.max_minutes - slot.min_minutes));
                 const list_exercises: SessionExercise[] = (DemoData.MAP_PROGRAM[slot.name] ?? []).map((lift: DemoLift, lift_index: number) => ({
                     id: `demo-item-${index}-${lift_index}`,
                     exercise_id: lift.exercise_id,
                     note: "",
-                    list_sets: DemoData.sets(lift, block, random),
+                    list_sets: DemoData.sets(lift, block, random, duration_min),
                 }));
                 const stamp = `${date}T${slot.hour}:00+08:00`;
                 list_sessions.push({
@@ -145,7 +152,7 @@ export class DemoData {
                     date,
                     started_at: slot.hour,
                     title: slot.name,
-                    duration_min: slot.min_minutes + Math.round(random() * (slot.max_minutes - slot.min_minutes)),
+                    duration_min,
                     note: "",
                     list_exercises,
                     source: random() < 0.55 ? "assistant" : "manual",
@@ -157,11 +164,16 @@ export class DemoData {
         return list_sessions;
     }
 
-    private static sets(lift: DemoLift, block: number, random: () => number): WorkSet[] {
+    private static sets(lift: DemoLift, block: number, random: () => number, duration_min: number): WorkSet[] {
+        const pace = DemoData.MAP_CARDIO_PACE[lift.exercise_id];
+        if (pace !== undefined) {
+            const distance_km = Math.round((duration_min / (pace * (1 + DemoData.PACE_SPREAD * (2 * random() - 1)))) * 100) / 100;
+            return [{ reps: 0, weight_kg: null, rir: null, kind: "work", duration_min, distance_km }];
+        }
         const list_sets: WorkSet[] = [];
         const load = lift.start_kg === null ? null : lift.start_kg + lift.step_kg * block;
         if (load !== null && lift.start_kg !== null && lift.start_kg >= 60) {
-            list_sets.push({ reps: 8, weight_kg: Math.round(load * 0.5 / 2.5) * 2.5, rir: null, kind: "warmup" });
+            list_sets.push({ reps: 8, weight_kg: Math.round(load * 0.5 / 2.5) * 2.5, rir: null, kind: "warmup", duration_min: null, distance_km: null });
         }
         for (let set_index = 0; set_index < lift.sets; set_index += 1) {
             const fatigue = set_index >= lift.sets - 1 && random() < 0.35 ? 1 : 0;
@@ -171,6 +183,8 @@ export class DemoData {
                 weight_kg: load,
                 rir: null,
                 kind: "work",
+                duration_min: null,
+                distance_km: null,
             });
         }
         return list_sets;

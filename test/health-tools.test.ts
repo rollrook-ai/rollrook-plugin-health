@@ -128,6 +128,26 @@ describe("log_workout", () => {
         expect(repository.current.list_sessions).toHaveLength(5);
     });
 
+    it("logs cardio by time and distance, from sets or notation, and returns it with its pace", async () => {
+        const result = await tools.run("log_workout", {
+            exercises: [
+                { exercise: "0685", sets: [{ duration_min: 28, distance_km: 5 }] },
+                { exercise: "0798", notation: "骑车 45 分钟" },
+            ],
+        });
+        const list_exercises = records(record(result["workout"])["exercises"]);
+        expect(list_exercises[0]?.["summary"]).toBe("5 km in 28 min");
+        expect(records(list_exercises[0]?.["sets"])[0]).toEqual({ weight_kg: null, duration_min: 28, distance_km: 5, pace: "5:36 /km" });
+        expect(list_exercises[1]?.["summary"]).toBe("45 min");
+        const kept = repository.current.list_sessions.at(-1)?.list_exercises[1]?.list_sets[0];
+        expect(kept?.duration_min).toBe(45);
+        expect(kept?.reps).toBe(0);
+        await expect(tools.run("log_workout", { exercises: [{ exercise: "0025", sets: [{ weight: 60 }] }] })).rejects.toThrow(InvalidParamsError);
+        const summary = await tools.run("training_summary", { period: "week" });
+        expect(summary["cardio_minutes"]).toBe(73);
+        expect(summary["distance_km"]).toBe(5);
+    });
+
     it("converts pounds", async () => {
         await tools.run("log_workout", { unit: "lb", exercises: [{ exercise: "0025", sets: [{ reps: 5, weight: 185 }] }] });
         expect(repository.current.list_sessions.at(-1)?.list_exercises[0]?.list_sets[0]?.weight_kg).toBeCloseTo(83.91, 1);

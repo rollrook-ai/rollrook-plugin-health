@@ -25,7 +25,8 @@ export interface MigratedDocument {
  * Brings a kept document up to the current format, one version at a time,
  * before it is read: each step takes the raw JSON of one version to the
  * next. Format 1 is the Workout plugin's `workout.json`; format 2 is
- * Health's `health.json`. A file from a newer plugin is refused rather than
+ * Health's `health.json`; format 3 gives every set a duration and a
+ * distance, for cardio. A file from a newer plugin is refused rather than
  * rewritten.
  */
 export class HealthMigration {
@@ -33,6 +34,7 @@ export class HealthMigration {
     private static readonly MAP_STEPS: ReadonlyMap<number, (raw: Record<string, unknown>) => Record<string, unknown>> = new Map([
         [0, (raw: Record<string, unknown>) => HealthMigration.from_unversioned(raw)],
         [1, (raw: Record<string, unknown>) => HealthMigration.from_workout(raw)],
+        [2, (raw: Record<string, unknown>) => HealthMigration.with_cardio(raw)],
     ]);
 
     /**
@@ -136,6 +138,35 @@ export class HealthMigration {
                     list_meals: [],
                 }))
                 .filter((entry) => entry.list_sessions.length > 0),
+        };
+    }
+
+    /** Format 2: every set, in the workouts and in the trash, gains a duration and a distance, unknown for sets already logged. */
+    private static with_cardio(raw: Record<string, unknown>): Record<string, unknown> {
+        const timed = (session: unknown): unknown => {
+            if (!Wire.is_record(session) || !Array.isArray(session["list_exercises"])) {
+                return session;
+            }
+            return {
+                ...session,
+                list_exercises: session["list_exercises"].map((item: unknown) => {
+                    if (!Wire.is_record(item) || !Array.isArray(item["list_sets"])) {
+                        return item;
+                    }
+                    return {
+                        ...item,
+                        list_sets: item["list_sets"].map((set: unknown) => Wire.is_record(set) ? { duration_min: null, distance_km: null, ...set } : set),
+                    };
+                }),
+            };
+        };
+        const sessions = (list: unknown): unknown => Array.isArray(list) ? list.map(timed) : list;
+        return {
+            ...raw,
+            list_sessions: sessions(raw["list_sessions"]),
+            list_trash: Array.isArray(raw["list_trash"])
+                ? raw["list_trash"].map((entry: unknown) => Wire.is_record(entry) ? { ...entry, list_sessions: sessions(entry["list_sessions"]) } : entry)
+                : raw["list_trash"],
         };
     }
 

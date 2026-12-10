@@ -46,6 +46,18 @@ export class WorkoutTools {
         set_volume: "best set (weight × reps)",
         reps: "most reps in a set",
         volume: "volume",
+        distance: "farthest in a workout",
+        duration: "longest in a workout",
+    };
+
+    static readonly MAP_METRIC_UNITS: Readonly<Record<RecordMetric, string>> = {
+        weight: "kg",
+        e1rm: "kg",
+        set_volume: "kg",
+        reps: "reps",
+        volume: "kg",
+        distance: "km",
+        duration: "min",
     };
 
     static readonly SEARCH_DEFAULT_LIMIT = 12;
@@ -307,6 +319,8 @@ export class WorkoutTools {
             work_sets: summary.work_sets,
             reps: summary.total_reps,
             minutes: summary.duration_min,
+            cardio_minutes: summary.cardio_min,
+            distance_km: summary.distance_km,
             previous: {
                 from: HealthTime.date_key(summary.previous.start),
                 workouts: summary.previous_sessions,
@@ -345,6 +359,8 @@ export class WorkoutTools {
                 volume_kg: entry.volume,
                 top_weight_kg: entry.top_weight,
                 best_e1rm_kg: entry.best_e1rm,
+                duration_min: entry.is_timed ? entry.duration_min : null,
+                distance_km: entry.is_timed ? entry.distance_km : null,
             })),
         };
     }
@@ -447,7 +463,7 @@ export class WorkoutTools {
             metric: event.metric,
             value: event.value,
             previous_best: event.previous,
-            unit: event.metric === "reps" ? "reps" : "kg",
+            unit: WorkoutTools.MAP_METRIC_UNITS[event.metric],
         };
     }
 
@@ -488,14 +504,17 @@ export class WorkoutTools {
         if (notation !== undefined) {
             return SetNotation.parse(notation, unit);
         }
-        const list_raw = ToolInput.objects(entry, "sets", "an object with reps and weight");
+        const list_raw = ToolInput.objects(entry, "sets", "an object with reps and weight, or duration_min and distance_km");
         if (list_raw === undefined || list_raw.length === 0) {
-            throw new InvalidParamsError(`give ${exercise.name}'s sets, as a list or as notation such as 80kg 5x5`);
+            throw new InvalidParamsError(`give ${exercise.name}'s sets, as a list or as notation such as 80kg 5x5 or 5 km in 28 min`);
         }
         return list_raw.map((raw: JsonObject) => {
-            const reps = raw["reps"];
+            const duration_min = ToolInput.optional_number(raw, "duration_min");
+            const distance_km = ToolInput.optional_number(raw, "distance_km");
+            const is_timed = duration_min !== null || distance_km !== null;
+            const reps = raw["reps"] ?? (is_timed ? 0 : undefined);
             if (typeof reps !== "number" || !Number.isInteger(reps) || reps < 0) {
-                throw new InvalidParamsError("a set's reps is a whole number");
+                throw new InvalidParamsError(is_timed ? "a set's reps is a whole number" : "give a set's reps, or for cardio its duration_min or distance_km");
             }
             const weight = ToolInput.optional_number(raw, "weight");
             return WorkoutModel.check_set({
@@ -503,6 +522,8 @@ export class WorkoutTools {
                 weight_kg: weight === null ? null : Weight.to_kg(weight, unit),
                 rir: ToolInput.optional_number(raw, "rir"),
                 kind: raw["warmup"] === true ? "warmup" : "work",
+                duration_min,
+                distance_km,
             });
         });
     }
@@ -511,7 +532,14 @@ export class WorkoutTools {
         return {
             exercise: item.exercise_id,
             note: item.note,
-            sets: item.list_sets.map((set: WorkSet) => ({ reps: set.reps, weight: set.weight_kg, rir: set.rir, warmup: set.kind === "warmup" })),
+            sets: item.list_sets.map((set: WorkSet) => ({
+                reps: set.reps,
+                weight: set.weight_kg,
+                rir: set.rir,
+                warmup: set.kind === "warmup",
+                duration_min: set.duration_min,
+                distance_km: set.distance_km,
+            })),
         };
     }
 
@@ -528,7 +556,17 @@ export class WorkoutTools {
     }
 
     private static set_view(set: WorkSet): JsonObject {
-        const view: JsonObject = { reps: set.reps, weight_kg: set.weight_kg };
+        const view: JsonObject = WorkoutModel.is_timed(set) ? {} : { reps: set.reps };
+        view["weight_kg"] = set.weight_kg;
+        if (set.duration_min !== null) {
+            view["duration_min"] = set.duration_min;
+        }
+        if (set.distance_km !== null) {
+            view["distance_km"] = set.distance_km;
+        }
+        if (set.duration_min !== null && set.distance_km !== null) {
+            view["pace"] = SetNotation.pace_text(set.duration_min, set.distance_km);
+        }
         if (set.rir !== null) {
             view["rir"] = set.rir;
         }
@@ -548,6 +586,8 @@ export class WorkoutTools {
             best_e1rm_kg: records.e1rm,
             best_set_kg: records.set_volume,
             most_reps: records.reps,
+            farthest_km: records.distance,
+            longest_min: records.duration,
             workouts: records.sessions,
             last_done: records.last_date,
         };

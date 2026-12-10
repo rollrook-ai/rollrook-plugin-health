@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { WorkoutStats } from "../src/workout-stats.js";
 import { HealthTime } from "../src/health-time.js";
-import { build, item, NOW, sample, session, sets } from "./fixtures.js";
+import { build, cardio_set, item, NOW, present, sample, session, sets } from "./fixtures.js";
 
 describe("WorkoutStats", () => {
     it("counts volume from loaded work sets only", () => {
-        const list_sets = [...sets(3, 5, 80), { reps: 10, weight_kg: 40, rir: null, kind: "warmup" as const }, ...sets(2, 10, null)];
+        const list_sets = [...sets(3, 5, 80), { reps: 10, weight_kg: 40, rir: null, kind: "warmup" as const, duration_min: null, distance_km: null }, ...sets(2, 10, null)];
         expect(WorkoutStats.volume(list_sets)).toBe(1200);
     });
 
@@ -70,6 +70,42 @@ describe("WorkoutStats", () => {
         expect(summary.list_body_parts[0]?.body_part).toBe("chest");
         expect(summary.map_muscle_sets.get("pectorals")).toBe(9);
         expect(summary.list_points[summary.list_points.length - 1]?.cumulative).toBe(summary.volume);
+    });
+
+    it("measures cardio by distance and time: progression, records and the period", () => {
+        const run = (id: string, date: string, duration_min: number, distance_km: number) => session(id, date, [item("0685", [cardio_set(duration_min, distance_km)])]);
+        const document = build([
+            { kind: "add_session", session: run("r1", "2026-12-14", 30, 5) },
+            { kind: "add_session", session: run("r2", "2026-12-21", 28, 5.5) },
+            { kind: "add_session", session: run("r3", "2026-12-24", 40, 5.2) },
+        ]);
+        const at = (id: string) => {
+            const found = present(document.list_sessions.find((candidate) => candidate.id === id));
+            return WorkoutStats.progression(document, found, present(found.list_exercises[0]));
+        };
+        expect(at("r2").basis).toBe("distance");
+        expect(at("r2").change).toBeCloseTo(0.1, 4);
+        expect(at("r3").direction).toBe("down");
+        const entry = present(WorkoutStats.history(document, "0685")[0]);
+        expect(entry.is_timed).toBe(true);
+        expect(entry.duration_min).toBe(30);
+        const list_events = WorkoutStats.record_events(document);
+        expect(list_events.map((event) => [event.session_id, event.metric, event.value])).toEqual([
+            ["r2", "distance", 5.5],
+            ["r3", "duration", 40],
+        ]);
+        expect(list_events.some((event) => event.metric === "reps")).toBe(false);
+        const records = present(WorkoutStats.records(document)[0]);
+        expect(records.distance).toEqual({ value: 5.5, date: "2026-12-21" });
+        expect(records.duration).toEqual({ value: 40, date: "2026-12-24" });
+        expect(records.reps).toBeNull();
+        const week = WorkoutStats.summary(document, HealthTime.period("week", NOW));
+        expect(week.cardio_min).toBe(68);
+        expect(week.distance_km).toBe(10.7);
+        const r3 = present(document.list_sessions.find((candidate) => candidate.id === "r3"));
+        expect(WorkoutStats.session_lifted_sets(r3)).toBe(0);
+        expect(WorkoutStats.session_set_minutes(r3)).toBe(40);
+        expect(WorkoutStats.session_distance(r3)).toBe(5.2);
     });
 
     it("counts weeks in a row with a workout", () => {

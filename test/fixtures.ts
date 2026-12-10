@@ -22,7 +22,28 @@ export function build(list_ops: HealthOp[]): HealthDocument {
  * @returns that many identical work sets
  */
 export function sets(count: number, reps: number, weight_kg: number | null): WorkSet[] {
-    return Array.from({ length: count }, () => ({ reps, weight_kg, rir: null, kind: "work" as const }));
+    return Array.from({ length: count }, () => ({ reps, weight_kg, rir: null, kind: "work" as const, duration_min: null, distance_km: null }));
+}
+
+/**
+ * @param duration_min - its minutes, or null
+ * @param distance_km - its kilometres, or null
+ * @returns a cardio work set
+ */
+export function cardio_set(duration_min: number | null, distance_km: number | null): WorkSet {
+    return { reps: 0, weight_kg: null, rir: null, kind: "work", duration_min, distance_km };
+}
+
+/**
+ * @param value - a value that must be there
+ * @returns it
+ * @throws Error when it is absent
+ */
+export function present<T>(value: T | undefined): T {
+    if (value === undefined) {
+        throw new Error("expected a value");
+    }
+    return value;
 }
 
 /**
