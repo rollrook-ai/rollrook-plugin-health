@@ -2,6 +2,7 @@ import { InvalidParamsError } from "@rollrook-ai/sdk";
 import type { JsonObject, ToolResult } from "@rollrook-ai/sdk";
 import { beforeEach, describe, expect, it } from "vitest";
 import manifest from "../rollrook-plugin.json";
+import type { BodyProfile } from "../src/body-scores.js";
 import { HealthError } from "../src/health-error.js";
 import type { HealthDocument, HealthOp } from "../src/health-model.js";
 import { HealthModel } from "../src/health-model.js";
@@ -38,6 +39,10 @@ class MemoryRepository implements HealthRepository {
 
     goals(): HealthGoals {
         return this.current_goals;
+    }
+
+    profile(): BodyProfile {
+        return { height_cm: 178, age_years: 32, sex: "male", weight_kg: 75 };
     }
 
     async save_goals(goals: HealthGoals): Promise<HealthGoals> {
@@ -263,6 +268,23 @@ describe("across health", () => {
         expect(record(result["goals"])["sleep_min"]).toBe(480);
         expect(record(result["training"])["workouts_7d"]).toBe(2);
         expect(record(result["sleep"])["avg_min_before_training_28d"]).toBe(405);
+    });
+
+    it("scores the body for a day, with each region's contributors, and refuses a day to come", async () => {
+        const result = await tools.run("body_scores", { date: "2026-12-24" });
+        expect(result["date"]).toBe("2026-12-24");
+        expect(result["is_in_progress"]).toBe(false);
+        expect(typeof result["overall"]).toBe("number");
+        const list_regions = records(result["regions"]);
+        expect(list_regions.map((region: JsonObject) => region["region"])).toEqual(["head", "torso", "heart", "abdomen", "arms", "legs"]);
+        const heart = list_regions.find((region: JsonObject) => region["region"] === "heart");
+        expect(heart?.["is_estimated"]).toBe(true);
+        const abdomen = list_regions.find((region: JsonObject) => region["region"] === "abdomen");
+        const protein = records(abdomen?.["contributors"]).find((contributor: JsonObject) => contributor["key"] === "protein");
+        expect(protein?.["value"]).toBe("96 of 120 g");
+        expect(record((await tools.run("body_scores", {}))["profile"])["weight_kg"]).toBe(75);
+        expect((await tools.run("body_scores", {}))["is_in_progress"]).toBe(true);
+        await expect(tools.run("body_scores", { date: "2026-12-28" })).rejects.toThrow(InvalidParamsError);
     });
 
     it("refuses a tool it does not have and a preview for a tool that needs none", async () => {

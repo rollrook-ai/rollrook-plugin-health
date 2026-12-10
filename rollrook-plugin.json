@@ -1058,6 +1058,20 @@
           }
         },
         {
+          "name": "body_scores",
+          "description": "The body scores the Health overview shows for a day, 0 to 100 against published guidelines: head (sleep duration, regularity, timing and rated quality), chest, back and shoulders, arms and legs (weekly hard sets, recovery spacing, estimated 1RM progression, and for legs the acute:chronic load ratio), abdomen (energy against Mifflin–St Jeor needs, protein at 1.6 g/kg, protein spread, last meal before bed) and heart (aerobic minutes, average sleep, strength days; estimated, without heart-rate data). Each region lists its contributors with value, score, weight, share after missing data is redistributed, source, suggestion and any fallback note; null scores mean no data. Today's nutrition is in progress, judged against targets prorated by the time of day.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "description": "The day to score, YYYY-MM-DD; today by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
           "name": "set_goals",
           "description": "Change the user's goals; only those given change. Use only when the user asks for a goal or agrees to one.",
           "input": {

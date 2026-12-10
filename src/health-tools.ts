@@ -1,5 +1,7 @@
 import { InvalidParamsError } from "@rollrook-ai/sdk";
 import type { JsonObject, ToolPreview, ToolResult } from "@rollrook-ai/sdk";
+import { BodyScores } from "./body-scores.js";
+import type { BodyProfile } from "./body-scores.js";
 import { FoodTools } from "./food-tools.js";
 import type { HealthDocument, HealthOp, TrashEntry } from "./health-model.js";
 import { HealthStats } from "./health-stats.js";
@@ -22,6 +24,8 @@ export interface HealthRepository {
     weight_unit(): WeightUnit;
     /** The targets the user set. */
     goals(): HealthGoals;
+    /** The body measures the user set. */
+    profile(): BodyProfile;
     /** Keep new targets in the plugin's settings. */
     save_goals(goals: HealthGoals): Promise<HealthGoals>;
 }
@@ -34,7 +38,7 @@ export interface HealthRepository {
  */
 export class HealthTools {
     /** The tools across domains. */
-    static readonly LIST_HEALTH_TOOLS = ["overview", "set_goals", "restore_deleted"];
+    static readonly LIST_HEALTH_TOOLS = ["overview", "body_scores", "set_goals", "restore_deleted"];
 
     /** Every tool, as the manifest names them. */
     static readonly LIST_TOOLS = [...WorkoutTools.LIST_TOOLS, ...SleepTools.LIST_TOOLS, ...FoodTools.LIST_TOOLS, ...HealthTools.LIST_HEALTH_TOOLS];
@@ -82,6 +86,8 @@ export class HealthTools {
         switch (name) {
             case "overview":
                 return this.overview();
+            case "body_scores":
+                return this.body_scores(input);
             case "set_goals":
                 return this.set_goals(input);
             case "restore_deleted":
@@ -124,6 +130,38 @@ export class HealthTools {
                 protein_g: goals.protein_g,
             },
             ...recent,
+        };
+    }
+
+    private body_scores(input: JsonObject): ToolResult {
+        const now = this.repository.now();
+        const today = HealthTime.date_key(now);
+        const date = ToolInput.optional_date(input, "date") ?? today;
+        if (date > today) {
+            throw new InvalidParamsError(`${date} has not happened yet`);
+        }
+        const report = BodyScores.score({
+            document: this.repository.document(),
+            date,
+            now,
+            profile: this.repository.profile(),
+            goals: this.repository.goals(),
+        });
+        return {
+            summary: report.overall === null ? `No body scores for ${date}` : `Body scores for ${date}: ${report.overall} overall`,
+            date: report.date,
+            is_in_progress: report.is_in_progress,
+            overall: report.overall,
+            profile: { ...this.repository.profile() },
+            regions: report.list_regions.map((region) => ({
+                region: region.region,
+                title: region.title,
+                score: region.score,
+                is_estimated: region.is_estimated,
+                is_in_progress: region.is_in_progress,
+                suggestion: region.suggestion,
+                contributors: region.list_contributors.map((contributor) => ({ ...contributor })),
+            })),
         };
     }
 
