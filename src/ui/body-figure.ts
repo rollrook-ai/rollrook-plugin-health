@@ -177,8 +177,9 @@ export class BodyFigure {
             vec3 to_heart = u_heart - cameraPosition;
             float along = dot(to_heart, ray);
             float miss = length(to_heart - ray * along);
-            float window = (1.0 - smoothstep(0.55 * u_heart_radius, 1.15 * u_heart_radius, miss)) * step(length(v_world - cameraPosition), along);
-            float fill = mix(0.03, mix(0.86, 0.68, u_dark), level) * shade * mix(1.0, mix(0.42, 0.3, u_dark), window);
+            float spread = miss / (0.62 * u_heart_radius);
+            float window = exp(-spread * spread) * step(length(v_world - cameraPosition), along);
+            float fill = mix(0.03, mix(0.86, 0.68, u_dark), level) * shade * (1.0 - mix(0.5, 0.66, u_dark) * window);
             float edge = rim * (0.07 + 0.6 * level * level);
             float core = (0.3 + 0.5 * key) * mix(0.3, 1.0, level) + rim * (0.12 + 0.4 * level);
             float alpha = mix(fill + edge, core, u_core) + warning * 0.14 + focus * 0.18;
