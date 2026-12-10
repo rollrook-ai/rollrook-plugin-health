@@ -2,7 +2,7 @@
 
 Health for RollRook: keep your training, sleep and meals in one place, by telling the assistant or by logging them on the page, and see each against your goals. Workouts are logged set by set from a library of 1,324 animated exercises named in English and Chinese, with progression and personal records; nights are drawn as a timeline from bed to waking; meals add up to calories and protein, carbohydrate and fat. It is for anyone who wants their health habits kept without typing everything in, and advice that rests on their own numbers. It installs from RollRook's plugin market as `rollrook.health`.
 
-![The overview: today's targets and a week of training, sleep and food](screenshots/overview-light.png)
+![The overview: the body scored region by region, today's targets and a week of training, sleep and food](screenshots/overview-light.png)
 
 ![The overview in the dark theme](screenshots/overview-dark.png)
 
@@ -15,6 +15,8 @@ Health for RollRook: keep your training, sleep and meals in one place, by tellin
 ![A week of calories by macronutrient, and a day's meals](screenshots/food-dark.png)
 
 ## Usage
+
+The overview opens on a slowly turning body whose head, torso, heart, abdomen, arms and legs each score your sleep, meals and training from 0 to 100 against published guidelines; click a region for what its score rests on. [docs/body-scores.md](docs/body-scores.md) sets out the method.
 
 Tell the assistant things like "bench 80kg 5x5, then pull-ups 3x8", "今天练腿：深蹲 100 5x5", "slept at 1, up at 7:30", "午饭鸡饭一份", or "how have I been sleeping before training days". Or open Health, pick a day and log a workout, a night or a meal. A meal can carry a photo, pasted with ⌘V, dropped or picked, and Estimate asks the assistant to fill in its foods, calories and macronutrients from it for you to check before saving. Goals for sleep, workouts a week, calories and protein, and the weight unit, are in Settings.
 
