@@ -1,5 +1,6 @@
 import { events, settings } from "@rollrook-ai/sdk";
 import type { PluginMessage, SettingValues } from "@rollrook-ai/sdk";
+import type { BodyProfile } from "./body-scores.js";
 import { HealthError } from "./health-error.js";
 import type { HealthDocument, HealthOp } from "./health-model.js";
 import { HealthModel } from "./health-model.js";
@@ -74,6 +75,11 @@ export class HealthClient {
     /** The targets the views measure against. */
     get goals(): HealthGoals {
         return this.health_settings.goals;
+    }
+
+    /** The body measures the user set. */
+    get profile(): BodyProfile {
+        return this.health_settings.profile;
     }
 
     /**

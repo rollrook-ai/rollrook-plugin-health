@@ -72,6 +72,53 @@
       "min": 0,
       "max": 500,
       "step": 5
+    },
+    {
+      "key": "body_weight",
+      "type": "number",
+      "title": "Body weight, kg",
+      "default": 0,
+      "min": 0,
+      "max": 400,
+      "step": 0.5
+    },
+    {
+      "key": "height_cm",
+      "type": "number",
+      "title": "Height, cm",
+      "default": 0,
+      "min": 0,
+      "max": 250,
+      "step": 1
+    },
+    {
+      "key": "age_years",
+      "type": "number",
+      "title": "Age, years",
+      "default": 0,
+      "min": 0,
+      "max": 120,
+      "step": 1
+    },
+    {
+      "key": "sex",
+      "type": "enum",
+      "title": "Sex, for energy needs",
+      "default": "unset",
+      "options": [
+        {
+          "value": "unset",
+          "title": "Not set"
+        },
+        {
+          "value": "female",
+          "title": "Female"
+        },
+        {
+          "value": "male",
+          "title": "Male"
+        }
+      ]
     }
   ],
   "permissions": [

@@ -1,5 +1,6 @@
 import { FailedError, Wire, files, plugin } from "@rollrook-ai/sdk";
 import type { PluginMessage, SettingValues } from "@rollrook-ai/sdk";
+import type { BodyProfile, BodySex } from "./body-scores.js";
 import { HealthCodec } from "./health-codec.js";
 import { HealthError } from "./health-error.js";
 import type { MigratedDocument } from "./health-migration.js";
@@ -20,6 +21,8 @@ export interface HealthGoals {
 export interface HealthSettings {
     weight_unit: WeightUnit;
     goals: HealthGoals;
+    /** The body measures the body scores use; unset is null. */
+    profile: BodyProfile;
 }
 
 /** What the views and the background view say to one another through `plugin.broadcast`. */
@@ -52,6 +55,16 @@ export class HealthSync {
     static readonly KCAL_KEY = "calorie_goal";
 
     static readonly PROTEIN_KEY = "protein_goal";
+
+    static readonly BODY_WEIGHT_KEY = "body_weight";
+
+    static readonly HEIGHT_KEY = "height_cm";
+
+    static readonly AGE_KEY = "age_years";
+
+    static readonly SEX_KEY = "sex";
+
+    static readonly LIST_SEXES: readonly BodySex[] = ["female", "male"];
 
     static readonly DEFAULT_SLEEP_HOURS = 8;
 
@@ -159,7 +172,7 @@ export class HealthSync {
 
     /**
      * @param values - the settings' values
-     * @returns the plugin's settings; a calorie or protein goal of 0 is no goal
+     * @returns the plugin's settings; a calorie or protein goal, or a body measure, of 0 is unset
      */
     static settings(values: SettingValues): HealthSettings {
         const unit = Weight.LIST_UNITS.find((candidate: WeightUnit) => candidate === values[HealthSync.WEIGHT_UNIT_KEY]);
@@ -171,6 +184,12 @@ export class HealthSync {
                 workouts_per_week: Math.round(HealthSync.positive(values[HealthSync.WORKOUTS_KEY]) ?? HealthSync.DEFAULT_WORKOUTS),
                 kcal: HealthSync.positive(values[HealthSync.KCAL_KEY]),
                 protein_g: HealthSync.positive(values[HealthSync.PROTEIN_KEY]),
+            },
+            profile: {
+                height_cm: HealthSync.positive(values[HealthSync.HEIGHT_KEY]),
+                age_years: HealthSync.positive(values[HealthSync.AGE_KEY]),
+                sex: HealthSync.LIST_SEXES.find((candidate: BodySex) => candidate === values[HealthSync.SEX_KEY]) ?? null,
+                weight_kg: HealthSync.positive(values[HealthSync.BODY_WEIGHT_KEY]),
             },
         };
     }

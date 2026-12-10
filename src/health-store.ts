@@ -1,5 +1,6 @@
 import { events, settings } from "@rollrook-ai/sdk";
 import type { PluginMessage, SettingValues } from "@rollrook-ai/sdk";
+import type { BodyProfile } from "./body-scores.js";
 import { HealthError } from "./health-error.js";
 import { NewerVersionError } from "./health-migration.js";
 import type { HealthDocument, HealthOp } from "./health-model.js";
@@ -69,6 +70,11 @@ export class HealthStore implements HealthRepository {
     /** @inheritdoc */
     goals(): HealthGoals {
         return this.health_settings.goals;
+    }
+
+    /** @inheritdoc */
+    profile(): BodyProfile {
+        return this.health_settings.profile;
     }
 
     /** @inheritdoc */
