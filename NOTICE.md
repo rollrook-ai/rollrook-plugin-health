@@ -2,6 +2,19 @@
 
 This plugin's own code is under the MIT License in LICENSE. It also carries the following third-party material.
 
+## Body model
+
+The overview's 3D body, `public/models/body.glb`, is built by `scripts/body-model.mjs` from the base mesh of [MakeHuman](http://www.makehumancommunity.org) (`makehuman/data/3dobjs/base.obj`, basemesh hm08, from [makehumancommunity/makehuman](https://github.com/makehumancommunity/makehuman)). Its file states:
+
+> This asset was explicitly released as CC0 in september 2020.
+>
+> The copyright holders at the point of the release to CC0 were:
+> Copyright (C) 2020 Data Collection AB, https://www.datacollection.se
+> Copyright (C) 2020 Joel Palmius
+> Copyright (C) 2020 Jonas Hauquier
+
+It is used under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): the skin and eyes are kept, scaled, tagged by region and quantized. The heart inside the chest is a shape of this plugin's own.
+
 ## Exercise media
 
 The exercise **media** (thumbnail images and animation GIFs) in this plugin is
