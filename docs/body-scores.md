@@ -84,17 +84,19 @@ Core (`waist`) work does not count towards a region. Arm sets count direct arm w
 
 ## The figure
 
-The body is MakeHuman's CC0 base mesh, built into `public/models/body.glb` by `scripts/body-model.mjs`.
+The body is MakeHuman's CC0 base mesh, shaped by its CC0 macro targets and built by `scripts/body-model.mjs` into one file per body under `public/models/`:
 
-- The script tags each vertex with a region by anatomical bounds taken from MakeHuman's joint markers:
-  - the arms: a capsule along the shoulder–elbow–wrist line, past the deltoid;
+- `body-female.glb` and `body-male.glb` follow the "Sex, for energy needs" setting; `body-neutral.glb`, halfway between them, shows while it is unset. Each body is MakeHuman's young adult, the three ethnic targets in equal parts, and the male one takes a little of the muscle target. Only the body in use is loaded, and it is swapped when the setting changes.
+- The script tags each vertex with a region by anatomical bounds taken from MakeHuman's joint markers, moved by the same targets so each body is tagged on its own joints:
+  - the arms: a capsule along the shoulder–elbow–wrist line, past the deltoid, and the hands;
   - the legs: below the inguinal line;
   - the head: above the neck's base;
   - the abdomen: below the lowest ribs;
   - the torso: the rest.
-- The tags are blended three rings across each border. The heart is a shape of the plugin's own, inside the chest.
-- A region's fill and edge light grow with its score. Below 40 it takes on a cool red, and a region without data stays neutral.
-- The file is quantized but not meshopt- or Draco-compressed, because both decoders need WebAssembly, which RollRook's content security policy for plugins does not allow.
+- The tags are blended three rings across each border.
+- The heart is the plugin's own model, a smooth union of the two ventricles tapering to the apex with the groove between them, the atria and right auricle, the aortic arch with its three branches and the descending aorta, the pulmonary trunk dividing in two, the venae cavae and the pulmonary veins. It is extracted from that signed distance on a 4 mm grid and sits behind the sternum, a little to the left of the midline. The skin thins in a soft window wherever it lies between the eye and the heart, so the heart reads through a solid chest from any angle.
+- A region's light follows its score raised to the power 1.6, so 40 and 97 sit far apart: a low region is a faint, nearly clear outline, a high one solid with a stronger rim. Below 40 it takes on a cool red, deeper the lower it is, and a region without data stays neutral.
+- The files are quantized but not meshopt- or Draco-compressed, because both decoders need WebAssembly, which RollRook's content security policy for plugins does not allow. Each is about 520 KB, 290 KB gzipped.
 
 The figure keeps its cost low:
 

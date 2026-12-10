@@ -32,6 +32,9 @@ class ScreenshotRun {
     /** The body region whose breakdown the overview's screenshot shows. */
     static BODY_REGION = "Heart";
 
+    /** The overview shows the Monday before, whose regions run from a low arms score to full legs. */
+    static BODY_DAYS_BACK = 6;
+
     static SETTINGS_KEY = "rollrook-mock/rollrook.health/settings";
 
     static TOOLBAR_TAG = "rollrook-mock-host";
@@ -104,10 +107,17 @@ class ScreenshotRun {
      */
     static async shoot(browser, base_url, scheme) {
         const page = await ScreenshotRun.open(browser, base_url, scheme, "page.html", ScreenshotRun.OVERVIEW_SIZE);
+        for (let day = 0; day < ScreenshotRun.BODY_DAYS_BACK; day += 1) {
+            await page.locator(".body-side button[aria-label='Day before']").click();
+        }
         await page.locator("button.body-region", { hasText: ScreenshotRun.BODY_REGION }).click();
         await ScreenshotRun.settle(page);
         await ScreenshotRun.settle(page);
         await ScreenshotRun.save(page, `overview-${scheme}`);
+        await page.locator("button.body-region", { hasText: ScreenshotRun.BODY_REGION }).click();
+        for (let day = 0; day < ScreenshotRun.BODY_DAYS_BACK; day += 1) {
+            await page.locator(".body-side button[aria-label='Day after']").click();
+        }
         await page.setViewportSize(ScreenshotRun.PAGE_SIZE);
         await page.emulateMedia({ reducedMotion: "no-preference" });
         await page.locator("button.segment", { hasText: "Workout" }).click();
