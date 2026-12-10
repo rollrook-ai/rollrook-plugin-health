@@ -4,7 +4,7 @@ This plugin's own code is under the MIT License in LICENSE. It also carries the 
 
 ## Body model
 
-The overview's 3D body, `public/models/body.glb`, is built by `scripts/body-model.mjs` from the base mesh of [MakeHuman](http://www.makehumancommunity.org) (`makehuman/data/3dobjs/base.obj`, basemesh hm08, from [makehumancommunity/makehuman](https://github.com/makehumancommunity/makehuman)). Its file states:
+The overview's 3D bodies, `public/models/body-*.glb`, are built by `scripts/body-model.mjs` from the base mesh of [MakeHuman](http://www.makehumancommunity.org) (`makehuman/data/3dobjs/base.obj`, basemesh hm08) and its macro targets (`makehuman/data/targets/macrodetails/`: the african, asian and caucasian female-young and male-young targets, and `universal-male-young-maxmuscle-averageweight`), all from [makehumancommunity/makehuman](https://github.com/makehumancommunity/makehuman). Each file states:
 
 > This asset was explicitly released as CC0 in september 2020.
 >
@@ -13,7 +13,7 @@ The overview's 3D body, `public/models/body.glb`, is built by `scripts/body-mode
 > Copyright (C) 2020 Joel Palmius
 > Copyright (C) 2020 Jonas Hauquier
 
-It is used under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): the skin and eyes are kept, scaled, tagged by region and quantized. The heart inside the chest is a shape of this plugin's own.
+They are used under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): the targets shape the base mesh into a female, a male and a neutral body, whose skin and eyes are kept, scaled, tagged by region and quantized. The heart inside the chest is a model of this plugin's own.
 
 ## Exercise media
 

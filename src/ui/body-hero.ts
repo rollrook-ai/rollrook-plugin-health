@@ -4,7 +4,7 @@ import { HealthTime } from "../health-time.js";
 import { RavenChannel } from "../raven-channel.js";
 import type { BoardControl } from "./board-controls.js";
 import { BoardControls } from "./board-controls.js";
-import type { RegionLook } from "./body-figure.js";
+import type { BodyShape, RegionLook } from "./body-figure.js";
 import { BodyFigure } from "./body-figure.js";
 import { Dom } from "./dom.js";
 import type { HealthBoard } from "./health-board.js";
@@ -93,7 +93,7 @@ export class BodyHero {
             }
         });
         window.addEventListener("pagehide", () => this.figure.dispose());
-        this.figure.start().catch((err: unknown) => {
+        this.figure.start(this.shape()).catch((err: unknown) => {
             console.error(err);
             this.element.classList.add("is-flat");
         });
@@ -126,7 +126,12 @@ export class BodyHero {
             row.element.title = scored.score === null ? `${scored.title}: nothing logged yet` : `${scored.title}: ${scored.score} of 100`;
         }
         this.figure.show(list_looks, this.selected);
+        this.figure.reshape(this.shape()).catch((err: unknown) => console.error(err));
         this.draw_detail();
+    }
+
+    private shape(): BodyShape {
+        return this.board.profile.sex ?? "neutral";
     }
 
     private row(region: BodyRegion): RegionRow {

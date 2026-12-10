@@ -1,5 +1,6 @@
 import { visibility } from "@rollrook-ai/sdk";
 import {
+    Box3,
     CircleGeometry,
     Color,
     Group,
@@ -8,12 +9,14 @@ import {
     Raycaster,
     Scene,
     ShaderMaterial,
+    Sphere,
     Vector2,
+    Vector3,
     WebGLRenderer,
 } from "three";
 import type { BufferGeometry, Intersection, Object3D } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import type { BodyRegion } from "../body-scores.js";
+import type { BodyRegion, BodySex } from "../body-scores.js";
 import { Dom } from "./dom.js";
 
 /** What the figure tells its owner: a region pointed at or picked, or nothing. */
@@ -29,6 +32,9 @@ export interface RegionLook {
     region: BodyRegion;
     score: number | null;
 }
+
+/** The body drawn: shaped by the sex set in the plugin's settings, or neither when it is unset. */
+export type BodyShape = "neutral" | BodySex;
 
 /** A value the figure eases towards its target from frame to frame. */
 export interface EasedValue {
@@ -48,7 +54,11 @@ export class BodyFigure {
     /** The regions in the order of the model's weight channels: `_w0` holds the first four, `_w1` the last two. */
     static readonly LIST_CHANNELS: readonly BodyRegion[] = ["head", "torso", "abdomen", "arms", "legs", "heart"];
 
-    static readonly MODEL_PATH = "models/body.glb";
+    static readonly MAP_MODEL_PATHS: Readonly<Record<BodyShape, string>> = {
+        neutral: "models/body-neutral.glb",
+        female: "models/body-female.glb",
+        male: "models/body-male.glb",
+    };
 
     /** One full turn takes this long. */
     static readonly TURN_SECONDS = 20;
@@ -97,8 +107,10 @@ export class BodyFigure {
         varying vec3 v_view;
         varying vec4 v_w0;
         varying vec2 v_w1;
+        varying vec3 v_world;
         void main() {
             vec4 view_position = modelViewMatrix * vec4(position, 1.0);
+            v_world = (modelMatrix * vec4(position, 1.0)).xyz;
             v_normal = normalize(normalMatrix * normal);
             v_view = -view_position.xyz;
             v_w0 = _w0;
@@ -117,10 +129,13 @@ export class BodyFigure {
         uniform float u_gain;
         uniform float u_dark;
         uniform float u_core;
+        uniform vec3 u_heart;
+        uniform float u_heart_radius;
         varying vec3 v_normal;
         varying vec3 v_view;
         varying vec4 v_w0;
         varying vec2 v_w1;
+        varying vec3 v_world;
         void main() {
             float list_weights[6];
             list_weights[0] = v_w0.x;
@@ -151,8 +166,13 @@ export class BodyFigure {
             float facing = clamp(dot(normal, toward), 0.0, 1.0);
             float rim = pow(1.0 - facing, 2.6);
             float key = clamp(dot(normal, normalize(vec3(-0.45, 0.75, 0.55))), 0.0, 1.0);
+            vec3 ray = normalize(v_world - cameraPosition);
+            vec3 to_heart = u_heart - cameraPosition;
+            float along = dot(to_heart, ray);
+            float miss = length(to_heart - ray * along);
+            float window = (1.0 - smoothstep(0.55 * u_heart_radius, 1.15 * u_heart_radius, miss)) * step(length(v_world - cameraPosition), along);
             float solid = level * level;
-            float fill = mix(0.015, mix(0.9, 0.7, u_dark), solid) * mix(0.62 + 0.38 * key, 0.5 + 0.5 * key, u_dark);
+            float fill = mix(0.015, mix(0.9, 0.7, u_dark), solid) * mix(0.62 + 0.38 * key, 0.5 + 0.5 * key, u_dark) * mix(1.0, mix(0.42, 0.3, u_dark), window);
             float edge = rim * mix(0.22, 1.0, level);
             float core = ((0.08 + 0.5 * key * key) * (0.45 + 0.55 * level) + rim * 0.25) * mix(0.8, 1.0, u_dark);
             float alpha = mix(fill + edge, core, u_core) + focus * 0.2;
@@ -193,6 +213,11 @@ export class BodyFigure {
     private readonly list_materials: ShaderMaterial[] = [];
     private readonly ground_material: ShaderMaterial;
     private list_pickable: Mesh[] = [];
+    private model: Object3D | null = null;
+    private readonly heart_centre = new Vector3();
+    private readonly heart_local = new Vector3();
+    private heart_radius = 0;
+    private wanted_shape: BodyShape = "neutral";
     private body_mesh: Mesh | null = null;
     private heart_mesh: Mesh | null = null;
     private readonly map_level = new Map<BodyRegion, EasedValue>();
@@ -266,11 +291,13 @@ export class BodyFigure {
     }
 
     /**
-     * Create the renderer and load the model; until it loads the figure stays empty.
+     * Create the renderer and load the body; until it loads the figure stays empty.
      *
+     * @param shape - the body to draw
      * @throws Error when WebGL is not available or the model cannot be read
      */
-    async start(): Promise<void> {
+    async start(shape: BodyShape): Promise<void> {
+        this.wanted_shape = shape;
         this.renderer = new WebGLRenderer({
             canvas: this.canvas,
             alpha: true,
@@ -283,24 +310,23 @@ export class BodyFigure {
         this.intersection_observer.observe(this.element);
         this.theme_observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-rr-scheme"] });
         this.apply_theme();
-        const loader = new GLTFLoader();
-        const gltf = await loader.loadAsync(new URL(BodyFigure.MODEL_PATH, document.baseURI).href);
-        if (this.is_disposed) {
+        await this.load(shape);
+    }
+
+    /**
+     * Draw another body, once it has loaded; the one showing stays until then.
+     *
+     * @param shape - the body to draw
+     * @throws Error when the model cannot be read
+     */
+    async reshape(shape: BodyShape): Promise<void> {
+        if (shape === this.wanted_shape) {
             return;
         }
-        const list_meshes: Mesh[] = [];
-        gltf.scene.traverse((node: Object3D) => {
-            if (node instanceof Mesh) {
-                list_meshes.push(node);
-            }
-        });
-        for (const mesh of list_meshes) {
-            this.adopt(mesh);
+        this.wanted_shape = shape;
+        if (this.renderer !== null) {
+            await this.load(shape);
         }
-        this.turntable.add(gltf.scene);
-        this.element.classList.add("is-ready");
-        this.resize();
-        this.wake();
     }
 
     /**
@@ -346,18 +372,69 @@ export class BodyFigure {
         this.intersection_observer.disconnect();
         this.theme_observer.disconnect();
         this.stop_visibility();
-        this.scene.traverse((node: Object3D) => {
-            if (node instanceof Mesh) {
-                (node.geometry as BufferGeometry).dispose();
-            }
-        });
-        for (const material of this.list_materials) {
-            material.dispose();
+        if (this.model !== null) {
+            this.free_model(this.model);
+            this.model = null;
         }
         this.ground_material.dispose();
         this.renderer?.dispose();
         this.renderer?.forceContextLoss();
         this.renderer = null;
+    }
+
+    private async load(shape: BodyShape): Promise<void> {
+        const loader = new GLTFLoader();
+        const gltf = await loader.loadAsync(new URL(BodyFigure.MAP_MODEL_PATHS[shape], document.baseURI).href);
+        if (this.is_disposed || shape !== this.wanted_shape) {
+            this.free_model(gltf.scene);
+            return;
+        }
+        if (this.model !== null) {
+            this.turntable.remove(this.model);
+            this.free_model(this.model);
+        }
+        this.body_mesh = null;
+        this.heart_mesh = null;
+        const list_meshes: Mesh[] = [];
+        gltf.scene.traverse((node: Object3D) => {
+            if (node instanceof Mesh) {
+                list_meshes.push(node);
+            }
+        });
+        const heart = list_meshes.find((mesh: Mesh) => mesh.name === "heart");
+        if (heart !== undefined) {
+            gltf.scene.updateMatrixWorld(true);
+            const sphere = new Box3().setFromObject(heart).getBoundingSphere(new Sphere());
+            this.heart_radius = sphere.radius;
+            this.heart_local.copy(sphere.center);
+        }
+        for (const mesh of list_meshes) {
+            this.adopt(mesh);
+        }
+        this.model = gltf.scene;
+        this.turntable.add(gltf.scene);
+        this.element.classList.add("is-ready");
+        this.resize();
+        this.ease(0);
+        this.wake();
+    }
+
+    /** Free a body's geometry and the materials drawing it. */
+    private free_model(model: Object3D): void {
+        const set_released = new Set<ShaderMaterial>();
+        model.traverse((node: Object3D) => {
+            if (node instanceof Mesh) {
+                (node.geometry as BufferGeometry).dispose();
+                if (node.material instanceof ShaderMaterial) {
+                    set_released.add(node.material);
+                }
+            }
+        });
+        for (const material of set_released) {
+            material.dispose();
+        }
+        const list_kept = this.list_materials.filter((material: ShaderMaterial) => !set_released.has(material));
+        this.list_materials.splice(0, this.list_materials.length, ...list_kept);
     }
 
     private adopt(mesh: Mesh): void {
@@ -372,6 +449,8 @@ export class BodyFigure {
             u_gain: { value: 1 },
             u_dark: { value: 0 },
             u_core: { value: is_heart ? 1 : 0 },
+            u_heart: { value: this.heart_centre },
+            u_heart_radius: { value: is_heart ? 0 : this.heart_radius },
         };
         const color = new ShaderMaterial({
             uniforms,
@@ -483,6 +562,8 @@ export class BodyFigure {
             this.angle += (delta_ms / 1000) * ((2 * Math.PI) / BodyFigure.TURN_SECONDS);
         }
         this.turntable.rotation.y = this.angle;
+        this.turntable.updateMatrixWorld();
+        this.heart_centre.copy(this.heart_local).applyMatrix4(this.turntable.matrixWorld);
         if (this.has_pointer_move && !this.is_dragging) {
             this.has_pointer_move = false;
             this.pick();

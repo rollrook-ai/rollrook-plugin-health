@@ -35,7 +35,7 @@ It depends on [@rollrook-ai/sdk](https://github.com/rollrook-ai/rollrook-sdk) an
 
 ## Credits
 
-- The 3D body: [MakeHuman](http://www.makehumancommunity.org)'s base mesh, CC0.
+- The 3D body: [MakeHuman](http://www.makehumancommunity.org)'s base mesh and macro targets, CC0.
 - Exercise animations and images: © Gym visual — https://gymvisual.com/, at 180×180, as redistributed by exercises-dataset with Gym visual's permission.
 - Exercise data: [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset) by Hasan Emir Yıldırım, MIT.
 
