@@ -5,6 +5,7 @@ import { HealthModel } from "../health-model.js";
 import { HealthTime } from "../health-time.js";
 import { MealEstimator } from "../meal-estimate.js";
 import { RavenChannel } from "../raven-channel.js";
+import { ToolInput } from "../tool-input.js";
 import type { BoardControl } from "./board-controls.js";
 import { BoardControls } from "./board-controls.js";
 import { CapsuleBars, ProgressRing } from "./charts.js";
@@ -109,12 +110,12 @@ export class FoodView {
         OverviewView.headline(this.average_kcal, {
             figure: summary.average.kcal === null ? "–" : summary.average.kcal.toLocaleString("en-GB"),
             unit: "kcal",
-            caption: summary.days_on_kcal_goal === null ? `${summary.days_logged} days logged` : `${summary.days_on_kcal_goal} of ${summary.days_logged} days on goal`,
+            caption: summary.days_on_kcal_goal === null ? `${ToolInput.count_text(summary.days_logged, "day")} logged` : `${summary.days_on_kcal_goal} of ${ToolInput.count_text(summary.days_logged, "day")} on goal`,
         });
         OverviewView.headline(this.average_protein, {
             figure: summary.average.protein_g === null ? "–" : String(summary.average.protein_g),
             unit: "g",
-            caption: summary.days_on_protein_goal === null ? `${summary.meals} meals` : `${summary.days_on_protein_goal} of ${summary.days_logged} days on goal`,
+            caption: summary.days_on_protein_goal === null ? ToolInput.count_text(summary.meals, "meal") : `${summary.days_on_protein_goal} of ${ToolInput.count_text(summary.days_logged, "day")} on goal`,
         });
         this.chart.show(DomainBars.food(board), DomainBars.food_goal(board));
         this.day.render();

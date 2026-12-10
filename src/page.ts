@@ -4,6 +4,7 @@ import { theme, ui, visibility } from "@rollrook-ai/sdk";
 import manifest from "../rollrook-plugin.json";
 import { HealthError } from "./health-error.js";
 import { HealthMigration } from "./health-migration.js";
+import { ToolInput } from "./tool-input.js";
 import type { BoardControl } from "./ui/board-controls.js";
 import { BoardControls } from "./ui/board-controls.js";
 import { Dom } from "./ui/dom.js";
@@ -120,7 +121,7 @@ class HealthPage {
         try {
             const { document } = HealthMigration.upgrade(raw);
             if (this.board.send({ kind: "import", document })) {
-                await ui.toast(`Imported ${document.list_sessions.length} workouts`);
+                await ui.toast(`Imported ${ToolInput.count_text(document.list_sessions.length, "workout")}`);
             }
         } catch (err: unknown) {
             if (!(err instanceof HealthError)) {

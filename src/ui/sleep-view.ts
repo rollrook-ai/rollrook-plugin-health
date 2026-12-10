@@ -4,6 +4,7 @@ import type { SleepEntry } from "../sleep-model.js";
 import { SleepModel } from "../sleep-model.js";
 import type { SleepPoint } from "../sleep-stats.js";
 import { SleepStats } from "../sleep-stats.js";
+import { ToolInput } from "../tool-input.js";
 import type { BoardControl } from "./board-controls.js";
 import { BoardControls } from "./board-controls.js";
 import type { TimelineNight } from "./charts.js";
@@ -88,7 +89,7 @@ export class SleepView {
         OverviewView.headline(this.average, {
             figure: summary.avg_duration_min === null ? "–" : HealthTime.duration_text(summary.avg_duration_min),
             unit: "",
-            caption: summary.previous_avg_duration_min === null ? `${summary.nights} nights` : `${HealthTime.duration_text(summary.previous_avg_duration_min)} the period before`,
+            caption: summary.previous_avg_duration_min === null ? ToolInput.count_text(summary.nights, "night") : `${HealthTime.duration_text(summary.previous_avg_duration_min)} the period before`,
         });
         OverviewView.headline(this.regularity, {
             figure: summary.avg_bed ?? "–",

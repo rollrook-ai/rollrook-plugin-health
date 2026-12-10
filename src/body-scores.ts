@@ -7,6 +7,7 @@ import type { HealthGoals } from "./health-sync.js";
 import { HealthTime } from "./health-time.js";
 import type { SleepEntry } from "./sleep-model.js";
 import { SleepStats } from "./sleep-stats.js";
+import { ToolInput } from "./tool-input.js";
 import type { Session, SessionExercise, WorkSet } from "./workout-model.js";
 import { WorkoutStats } from "./workout-stats.js";
 
@@ -775,7 +776,7 @@ export class BodyScores {
         const list_group_sets = list_groups.map((list_group: readonly BodyPart[]) => BodyScores.hard_sets(document, list_week, list_group));
         const sets_score = list_group_sets.reduce((sum: number, sets: number) => sum + BodyScores.curve(BodyScores.LIST_HARD_SETS_CURVE, sets), 0) / list_group_sets.length;
         const sets_value = list_groups.length === 1
-            ? `${list_group_sets[0] ?? 0} hard sets this week`
+            ? `${ToolInput.count_text(list_group_sets[0] ?? 0, "hard set")} this week`
             : list_groups.map((list_group: readonly BodyPart[], index: number) => `${ExerciseLibrary.MAP_BODY_PART_TITLES[list_group[0] ?? "chest"]} ${list_group_sets[index] ?? 0}`).join(", ") + " hard sets";
         const list_drafts: ContributorDraft[] = [
             {
