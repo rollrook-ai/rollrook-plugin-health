@@ -7,7 +7,9 @@ import { createServer } from "vite";
  * Renders the README's screenshots: starts the dev server, where the mock
  * host stands in for RollRook and the background view seeds made-up demo
  * training, sleep and meals, and photographs each page in a headless
- * browser with a throwaway profile, in the light and the dark theme.
+ * browser with a throwaway profile, in the light and the dark theme. The
+ * overview shows one body region's breakdown, the body held still in its
+ * three-quarter view as under reduced motion.
  */
 class ScreenshotRun {
     static OUT_DIR = "screenshots";
@@ -21,8 +23,14 @@ class ScreenshotRun {
 
     static PAGE_SIZE = { width: 1320, height: 860 };
 
+    /** The overview is taller, holding the body above the rings and charts. */
+    static OVERVIEW_SIZE = { width: 1320, height: 1180 };
+
     /** The goals the demo user set in Settings. */
-    static DEMO_SETTINGS = { calorie_goal: 1900, protein_goal: 130, workouts_per_week: 4, sleep_hours: 7.5 };
+    static DEMO_SETTINGS = { calorie_goal: 1900, protein_goal: 130, workouts_per_week: 4, sleep_hours: 7.5, body_weight: 74, height_cm: 178, age_years: 31, sex: "male" };
+
+    /** The body region whose breakdown the overview's screenshot shows. */
+    static BODY_REGION = "Heart";
 
     static SETTINGS_KEY = "rollrook-mock/rollrook.health/settings";
 
@@ -51,6 +59,7 @@ class ScreenshotRun {
         await context.clock.install({ time: ScreenshotRun.DEMO_NOW });
         await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [ScreenshotRun.SETTINGS_KEY, JSON.stringify(ScreenshotRun.DEMO_SETTINGS)]);
         const page = await context.newPage();
+        await page.emulateMedia({ reducedMotion: view === "page.html" ? "reduce" : "no-preference" });
         page.on("pageerror", (err) => console.error(`${view}: ${err.message}`));
         page.on("console", (message) => {
             if (message.type() === "error") {
@@ -59,6 +68,9 @@ class ScreenshotRun {
         });
         await page.goto(`${base_url}${view}`);
         await page.waitForFunction(() => document.querySelector(".bars-stack:not(:empty)") !== null);
+        if (view === "page.html") {
+            await page.waitForFunction(() => document.querySelector(".body-figure.is-ready") !== null);
+        }
         await page.addStyleTag({ content: `${ScreenshotRun.TOOLBAR_TAG} { display: none !important; }` });
         await ScreenshotRun.settle(page);
         return page;
@@ -91,8 +103,13 @@ class ScreenshotRun {
      * @param scheme - light or dark
      */
     static async shoot(browser, base_url, scheme) {
-        const page = await ScreenshotRun.open(browser, base_url, scheme, "page.html", ScreenshotRun.PAGE_SIZE);
+        const page = await ScreenshotRun.open(browser, base_url, scheme, "page.html", ScreenshotRun.OVERVIEW_SIZE);
+        await page.locator("button.body-region", { hasText: ScreenshotRun.BODY_REGION }).click();
+        await ScreenshotRun.settle(page);
+        await ScreenshotRun.settle(page);
         await ScreenshotRun.save(page, `overview-${scheme}`);
+        await page.setViewportSize(ScreenshotRun.PAGE_SIZE);
+        await page.emulateMedia({ reducedMotion: "no-preference" });
         await page.locator("button.segment", { hasText: "Workout" }).click();
         await ScreenshotRun.settle(page);
         await page.locator("#workout .log-card button[aria-label='Day before']").click();
